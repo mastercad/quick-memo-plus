@@ -1,5 +1,12 @@
 /local.properties
 .idea/
+.vscode/
+.project
+.classpath
+.settings/
+app/.project
+app/.classpath
+app/.settings/
 .DS_Store
 
 app/service-account-key.json
@@ -97,3 +104,5 @@ lint/tmp/
 # Android Profiling
 *.hprof
 keystore.jks
+*.jks.asc
+/app/release/

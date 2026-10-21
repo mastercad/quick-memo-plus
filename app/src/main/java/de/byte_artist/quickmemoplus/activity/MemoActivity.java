@@ -5,6 +5,7 @@ import android.graphics.Color;
 import android.app.Activity;
 import android.content.Intent;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.activity.OnBackPressedCallback;
 
 import android.os.Bundle;
 import android.util.Log;
@@ -41,6 +42,16 @@ public class MemoActivity extends AppCompatActivity {
         try {
             setContentView(R.layout.activity_memo);
             this.initRichEditor();
+            getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+                @Override
+                public void handleOnBackPressed() {
+                    if (mEditor != null) {
+                        manageTextChanges(mEditor.getHtml());
+                    }
+                    setEnabled(false);
+                    getOnBackPressedDispatcher().onBackPressed();
+                }
+            });
         } catch (Exception exception) {
             Log.e("MemoActivity:", exception.getMessage(), exception);
         }
@@ -408,14 +419,6 @@ public class MemoActivity extends AppCompatActivity {
         }
         super.onStop();
     }
-
-    public void onBackPressed() {
-        if (null != mEditor) {
-            manageTextChanges(mEditor.getHtml());
-        }
-        super.onBackPressed();
-    }
-
 
     @Override
     public void onDestroy() {
