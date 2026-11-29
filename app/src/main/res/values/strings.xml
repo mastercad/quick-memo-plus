@@ -1,6 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">QuickMemo+</string>
+    <string name="add_memo">Neue Notiz</string>
+    <string name="onboarding_create">Tippe auf +, um deine erste Notiz zu schreiben.</string>
+    <string name="onboarding_edit">Deine Notiz wird automatisch gespeichert. Wische in Schreibrichtung, um eine Zeile durchzustreichen, und zurück, um sie freizugeben.</string>
+    <string name="onboarding_remove">Wische eine Tafel zur Seite, um die Löschbestätigung zu öffnen.</string>
+    <string name="onboarding_acknowledge">Verstanden</string>
+    <string name="remove_memo_title">Notiz entfernen?</string>
+    <string name="remove_memo_message">Die Notiz wird aus der Übersicht entfernt.</string>
+    <string name="remove_memo">Entfernen</string>
     <string name="action_settings">Einstellungen</string>
     <string name="memo_group_default">Meine Gruppe</string>
     <string name="menu_all_memos">Alle Notizen</string>
@@ -10,7 +18,7 @@
     <string name="cancel">Abbrechen</string>
     <string name="uri">Uri</string>
     <string name="name">Name</string>
-    <string name="btn_insert_checkbox">Todo einfügen</string>
+
     <string name="btn_insert_link">Link einfügen</string>
     <string name="btn_insert_image">Bild einfügen</string>
     <string name="btn_insert_block_quote">Zitat einfügen</string>

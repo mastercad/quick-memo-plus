@@ -7,13 +7,14 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     tools:context=".activity.MainActivity"
-    android:background="@android:color/holo_green_dark"
+    android:background="@android:color/white"
 >
     <androidx.appcompat.widget.Toolbar
         android:id="@+id/my_toolbar"
         app:title="@string/app_name"
         android:layout_width="match_parent"
         android:layout_height="?attr/actionBarSize"
+        android:elevation="4dp"
         style="@style/HeaderBar"
         app:theme="@style/AppTheme.AppBarOverlay"
     />
@@ -22,8 +23,10 @@
         android:id="@+id/recycler_view"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
+        android:layout_below="@id/my_toolbar"
+        android:clipToPadding="false"
         android:scrollbars="vertical"
-        android:background="@android:color/holo_green_dark"
+        android:background="@color/grey"
     >
 
     </androidx.recyclerview.widget.RecyclerView>

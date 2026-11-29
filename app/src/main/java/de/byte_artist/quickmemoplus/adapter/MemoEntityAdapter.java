@@ -1,31 +1,136 @@
 package de.byte_artist.quickmemoplus.adapter;
 
-import android.graphics.Color;
-
+import androidx.recyclerview.widget.DiffUtil;
+import androidx.recyclerview.widget.ListAdapter;
 import androidx.recyclerview.widget.RecyclerView;
+import androidx.annotation.NonNull;
+import androidx.constraintlayout.widget.ConstraintLayout;
 
 import android.text.Html;
+import android.text.Layout;
+import android.util.LongSparseArray;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.TextView;
 
-import java.util.ArrayList;
-import java.util.Random;
+import java.util.List;
+import java.util.Objects;
 
 import de.byte_artist.quickmemoplus.R;
 import de.byte_artist.quickmemoplus.activity.MainActivity;
 import de.byte_artist.quickmemoplus.entity.MemoEntity;
-import de.byte_artist.quickmemoplus.listener.MemoOnTouchListener;
 
-public class MemoEntityAdapter extends RecyclerView.Adapter<MemoEntityAdapter.ViewHolder> {
-    private final ArrayList<MemoEntity> mDataSet;
+public class MemoEntityAdapter extends ListAdapter<MemoEntity, MemoEntityAdapter.ViewHolder> {
+    private static final DiffUtil.ItemCallback<MemoEntity> DIFF = new DiffUtil.ItemCallback<MemoEntity>() {
+        @Override
+        public boolean areItemsTheSame(MemoEntity oldMemo, MemoEntity newMemo) {
+            return oldMemo.getId() == newMemo.getId();
+        }
+
+        @Override
+        public boolean areContentsTheSame(MemoEntity oldMemo, MemoEntity newMemo) {
+            return Objects.equals(oldMemo.getText(), newMemo.getText());
+        }
+    };
     private final MainActivity activity;
-    private final Random mRandom = new Random();
+    private int galleryHeight;
+    private final LongSparseArray<Integer> alignedHeights = new LongSparseArray<>(2);
+    private long insetMemoId = RecyclerView.NO_ID;
+    private int previewInset;
 
-    public MemoEntityAdapter(MainActivity activity, ArrayList<MemoEntity> dataSet){
-        mDataSet = dataSet;
+    public MemoEntityAdapter(MainActivity activity) {
+        super(DIFF);
         this.activity = activity;
+    }
+
+    public void setGalleryHeight(int height) {
+        int previousHeight = minimumRowHeight(getItemCount());
+        galleryHeight = Math.max(0, height);
+        if (previousHeight != minimumRowHeight(getItemCount())) {
+            notifyItemRangeChanged(0, getItemCount());
+        }
+    }
+
+    @Override
+    public void onCurrentListChanged(@NonNull List<MemoEntity> previousList,
+                                     @NonNull List<MemoEntity> currentList) {
+        super.onCurrentListChanged(previousList, currentList);
+        resetBottomAlignment();
+        if (minimumRowHeight(previousList.size()) != minimumRowHeight(currentList.size())
+                && !currentList.isEmpty()) {
+            notifyItemRangeChanged(0, currentList.size());
+        }
+    }
+
+    private int minimumRowHeight(int noteCount) {
+        if (noteCount < 2 || usesStaggeredLayout(noteCount)) {
+            return 0;
+        }
+        return galleryHeight / 2;
+    }
+
+    public static boolean usesStaggeredLayout(int noteCount) {
+        return noteCount > 4;
+    }
+
+    public boolean hasAlignedBottom() {
+        return alignedHeights.size() != 0;
+    }
+
+    public void alignBottom(int position, ConstraintLayout card, int height) {
+        if (position < 0 || position >= getItemCount()) {
+            return;
+        }
+        alignedHeights.put(getItem(position).getId(), height);
+        // Request remeasurement without discarding the staggered span assignments.
+        card.setMinHeight(height);
+    }
+
+    public boolean keepPreviewClear(int position, View card) {
+        if (position < 0 || position >= getItemCount() || insetMemoId != RecyclerView.NO_ID) {
+            return false;
+        }
+        TextView text = card.findViewById(R.id.txt_line1);
+        Layout lines = text == null ? null : text.getLayout();
+        if (lines == null) {
+            return false;
+        }
+        int inset = card.getResources().getDimensionPixelSize(R.dimen.fab_size)
+                + card.getResources().getDimensionPixelSize(R.dimen.fab_margin);
+        boolean rtl = card.getLayoutDirection() == View.LAYOUT_DIRECTION_RTL;
+        int textStart = text.getLeft() + text.getTotalPaddingLeft();
+        for (int line = 0; line < lines.getLineCount(); line++) {
+            boolean reachesButton = rtl ? textStart + lines.getLineLeft(line) < inset
+                    : textStart + lines.getLineRight(line) > card.getWidth() - inset;
+            if (reachesButton) {
+                insetMemoId = getItem(position).getId();
+                previewInset = inset;
+                setPreviewInset(text, inset);
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public void resetBottomAlignment() {
+        if (hasAlignedBottom() || insetMemoId != RecyclerView.NO_ID) {
+            LongSparseArray<Integer> oldHeights = alignedHeights.clone();
+            long oldInsetMemoId = insetMemoId;
+            alignedHeights.clear();
+            insetMemoId = RecyclerView.NO_ID;
+            for (int position = 0; position < getItemCount(); position++) {
+                long id = getItem(position).getId();
+                if (id == oldInsetMemoId || oldHeights.indexOfKey(id) >= 0) {
+                    notifyItemChanged(position);
+                }
+            }
+        }
+    }
+
+    private void setPreviewInset(TextView text, int inset) {
+        int start = text.getPaddingStart();
+        text.setPaddingRelative(start, text.getPaddingTop(), start + inset, text.getPaddingBottom());
     }
 
     public static class ViewHolder extends RecyclerView.ViewHolder{
@@ -45,51 +150,17 @@ public class MemoEntityAdapter extends RecyclerView.Adapter<MemoEntityAdapter.Vi
 
     @Override
     public void onBindViewHolder(ViewHolder viewHolder, int position){
-        final MemoEntity memoEntity = mDataSet.get(position);
+        MemoEntity memoEntity = getItem(position);
 
-        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.N) {
-            viewHolder.mTextView.setText(Html.fromHtml(memoEntity.getText(),Html.FROM_HTML_MODE_LEGACY));
-        } else {
-            viewHolder.mTextView.setText(Html.fromHtml(memoEntity.getText()));
-        }
+        String html = memoEntity.getText();
+        viewHolder.mTextView.setText(html == null ? "" : Html.fromHtml(html, Html.FROM_HTML_MODE_LEGACY));
+        setPreviewInset(viewHolder.mTextView, memoEntity.getId() == insetMemoId ? previewInset : 0);
 
-        if (null != this.activity) {
-            viewHolder.mTextView.setOnTouchListener(new MemoOnTouchListener(this.activity, memoEntity));
-/*
-            viewHolder.mTextView.setOnClickListener(new View.OnClickListener() {
-                @Override
-                public void onClick(View view) {
-
-                    Intent memoIntent = new Intent(activity, MemoActivity.class);
-                    memoIntent.putExtra("memoEntity", memoEntity);
-
-                    activity.startActivityForResult(memoIntent, ResultCode.RESULT_UPDATE);
-                }
-            });
- */
-        }
-
-        // Set a random color for TextView background
-//        viewHolder.mTextView.setBackgroundColor(getRandomHSVColor());
+        ConstraintLayout card = (ConstraintLayout) viewHolder.itemView;
+        ViewGroup.MarginLayoutParams margins = (ViewGroup.MarginLayoutParams) card.getLayoutParams();
+        int minimum = minimumRowHeight(getItemCount()) - margins.topMargin - margins.bottomMargin;
+        card.setMinHeight(Math.max(minimum, alignedHeights.get(memoEntity.getId(), 0)));
+        card.setOnClickListener(view -> activity.openMemo(memoEntity));
     }
 
-    @Override
-    public int getItemCount(){
-        return mDataSet.size();
-    }
-
-    // Custom method to generate random HSV color
-    private int getRandomHSVColor(){
-        // Generate a random hue value between 0 to 360
-        int hue = mRandom.nextInt(361);
-        // We make the color depth full
-        float saturation = 1.0f;
-        // We make a full bright color
-        float value = 1.0f;
-        // We avoid color transparency
-        int alpha = 25;
-        // Finally, generate the color
-        // Return the color
-        return Color.HSVToColor(alpha, new float[]{hue, saturation, value});
-    }
 }

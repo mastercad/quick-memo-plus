@@ -1,6 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">QuickMemo+</string>
+    <string name="add_memo">New note</string>
+    <string name="onboarding_create">Tap + to write your first note.</string>
+    <string name="onboarding_edit">Your note saves automatically. Swipe in the writing direction to cross out a line, and swipe back to undo it.</string>
+    <string name="onboarding_remove">Swipe a card sideways to open the delete confirmation.</string>
+    <string name="onboarding_acknowledge">Got it</string>
+    <string name="remove_memo_title">Remove note?</string>
+    <string name="remove_memo_message">The note will be removed from the overview.</string>
+    <string name="remove_memo">Remove</string>
     <string name="action_settings">Settings</string>
     <string name="memo_group_default">My Group</string>
     <string name="menu_all_memos">All Memos</string>
@@ -10,7 +18,7 @@
     <string name="cancel">Cancel</string>
     <string name="uri">Uri</string>
     <string name="name">Name</string>
-    <string name="btn_insert_checkbox">Insert todo</string>
+
     <string name="btn_insert_link">Insert link</string>
     <string name="btn_insert_image">Insert image</string>
     <string name="btn_insert_block_quote">insert block quote</string>

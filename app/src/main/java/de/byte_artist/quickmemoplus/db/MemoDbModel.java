@@ -15,6 +15,8 @@ import de.byte_artist.quickmemoplus.entity.MemoGroupEntity;
 
 public class MemoDbModel extends DbModel {
 
+    private static final String TIMESTAMP_FORMAT = "yyyy-MM-dd HH:mm:ss.SSS";
+
     public MemoDbModel(Context context) {
         super(context, DATABASE_NAME, null, DATABASE_VERSION);
     }
@@ -24,7 +26,8 @@ public class MemoDbModel extends DbModel {
     }
 
     public ArrayList<MemoEntity> load() {
-        String query = "SELECT * FROM "+TABLE_MEMO+" WHERE "+TABLE_MEMO+"."+COLUMN_MEMO_DELETED+"<>1 ORDER BY DATETIME("+COLUMN_MEMO_MODIFIED+") DESC";
+        String query = "SELECT * FROM " + TABLE_MEMO + " WHERE " + COLUMN_MEMO_DELETED + " <> 1"
+                + " ORDER BY JULIANDAY(" + COLUMN_MEMO_MODIFIED + ") DESC, " + COLUMN_MEMO_ID + " DESC";
 
         SQLiteDatabase db = this.getReadableDatabase();
         Cursor cursor = db.rawQuery(query, null);
@@ -116,9 +119,7 @@ public class MemoDbModel extends DbModel {
     public void update(MemoEntity memoEntity) {
         ContentValues values = new ContentValues();
 
-        Locale currentLocale = this.context.getResources().getConfiguration().locale;
-        String myFormat = "yyyy-MM-dd HH:mm:ss";
-        SimpleDateFormat sdf = new SimpleDateFormat(myFormat, currentLocale);
+        SimpleDateFormat sdf = new SimpleDateFormat(TIMESTAMP_FORMAT, Locale.ROOT);
         Date date = new Date();
         memoEntity.setModified(sdf.format(date));
 
@@ -140,9 +141,7 @@ public class MemoDbModel extends DbModel {
     private void insert(MemoEntity memoEntity, SQLiteDatabase db) {
         ContentValues values = new ContentValues();
 
-        Locale currentLocale = this.context.getResources().getConfiguration().locale;
-        String myFormat = "yyyy-MM-dd HH:mm:ss";
-        SimpleDateFormat sdf = new SimpleDateFormat(myFormat, currentLocale);
+        SimpleDateFormat sdf = new SimpleDateFormat(TIMESTAMP_FORMAT, Locale.ROOT);
         Date date = new Date();
         memoEntity.setCreated(sdf.format(date));
         memoEntity.setModified(sdf.format(date));

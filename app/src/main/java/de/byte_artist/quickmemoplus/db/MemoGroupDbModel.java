@@ -82,7 +82,7 @@ public class MemoGroupDbModel extends DbModel {
     public void update(MemoGroupEntity memoGroupEntity) {
         ContentValues values = new ContentValues();
 
-        Locale currentLocale = this.context.getResources().getConfiguration().locale;
+        Locale currentLocale = this.context.getResources().getConfiguration().getLocales().get(0);
         String myFormat = "yyyy-MM-dd HH:mm:ss";
         SimpleDateFormat sdf = new SimpleDateFormat(myFormat, currentLocale);
         Date date = new Date();
@@ -108,7 +108,7 @@ public class MemoGroupDbModel extends DbModel {
     public void insert(MemoGroupEntity memoGroupEntity, SQLiteDatabase db) {
         ContentValues values = new ContentValues();
 
-        Locale currentLocale = this.context.getResources().getConfiguration().locale;
+        Locale currentLocale = this.context.getResources().getConfiguration().getLocales().get(0);
         String myFormat = "yyyy-MM-dd HH:mm:ss";
         SimpleDateFormat sdf = new SimpleDateFormat(myFormat, currentLocale);
         Date date = new Date();

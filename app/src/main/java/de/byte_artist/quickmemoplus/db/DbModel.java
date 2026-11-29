@@ -1,5 +1,7 @@
 package de.byte_artist.quickmemoplus.db;
 
+import de.byte_artist.quickmemoplus.R;
+
 import android.content.Context;
 import android.database.sqlite.SQLiteDatabase;
 import android.database.sqlite.SQLiteOpenHelper;
@@ -103,7 +105,7 @@ class DbModel extends SQLiteOpenHelper {
 
     private DbModel createDefaultMemoGroup(SQLiteDatabase db) {
         MemoGroupEntity memoGroupEntity = new MemoGroupEntity();
-        memoGroupEntity.setName("memo_group_default");
+        memoGroupEntity.setName(context.getString(R.string.memo_group_default));
 
         MemoGroupDbModel memoGroupDbModel = new MemoGroupDbModel(this.context);
         memoGroupDbModel.insert(memoGroupEntity, db);

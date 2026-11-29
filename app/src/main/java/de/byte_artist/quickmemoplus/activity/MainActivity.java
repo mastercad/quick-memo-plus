@@ -1,14 +1,19 @@
 package de.byte_artist.quickmemoplus.activity;
 
-import android.app.Activity;
 import android.content.Intent;
 import com.google.android.material.floatingactionbutton.FloatingActionButton;
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
+import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 
 import android.content.res.ColorStateList;
 import android.os.Bundle;
 import androidx.recyclerview.widget.RecyclerView;
+import androidx.recyclerview.widget.GridLayoutManager;
+import androidx.recyclerview.widget.ItemTouchHelper;
 import androidx.recyclerview.widget.StaggeredGridLayoutManager;
+import androidx.lifecycle.Lifecycle;
 import android.util.Log;
 import android.view.Menu;
 import android.view.MenuItem;
@@ -23,7 +28,6 @@ import de.byte_artist.quickmemoplus.R;
 import de.byte_artist.quickmemoplus.adapter.MemoEntityAdapter;
 import de.byte_artist.quickmemoplus.db.MemoDbModel;
 import de.byte_artist.quickmemoplus.db.MemoGroupDbModel;
-import de.byte_artist.quickmemoplus.definitions.ResultCode;
 import de.byte_artist.quickmemoplus.entity.MemoEntity;
 import de.byte_artist.quickmemoplus.entity.MemoGroupEntity;
 
@@ -31,9 +35,17 @@ import de.byte_artist.quickmemoplus.entity.MemoGroupEntity;
 public class MainActivity extends AppCompatActivity {
 
     private RelativeLayout mRelativeLayout;
-    public ArrayList<MemoEntity> memoEntities;
-
-    public RecyclerView.Adapter mAdapter;
+    private RecyclerView memoGallery;
+    private GridLayoutManager compactGallery;
+    private MemoEntityAdapter mAdapter;
+    private Onboarding onboarding;
+    private FloatingActionButton addButton;
+    private final ActivityResultLauncher<Intent> memoEditor = registerForActivityResult(
+            new ActivityResultContracts.StartActivityForResult(), result -> {
+                if (result.getResultCode() == RESULT_OK) {
+                    submitMemos(new MemoDbModel(getApplicationContext()).load());
+                }
+            });
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -44,6 +56,7 @@ public class MainActivity extends AppCompatActivity {
 //        requestWindowFeature(Window.FEATURE_ACTION_BAR);
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
+        onboarding = new Onboarding(this);
 
         Log.d("MAINACTIVITY", "onCreate");
 
@@ -57,24 +70,73 @@ public class MainActivity extends AppCompatActivity {
 
         // Get the widgets reference from XML layout
         mRelativeLayout = findViewById(R.id.rl);
+        SystemBarInsets.apply(getWindow(), mRelativeLayout);
         RecyclerView mRecyclerView = findViewById(R.id.recycler_view);
+        memoGallery = mRecyclerView;
 
         final MemoDbModel memoDbModel = new MemoDbModel(this.getApplicationContext());
-        this.memoEntities = memoDbModel.load();
+        ArrayList<MemoEntity> initialMemos = memoDbModel.load();
 
         // Define a layout for RecyclerView
-        RecyclerView.LayoutManager mLayoutManager = new StaggeredGridLayoutManager(2, StaggeredGridLayoutManager.VERTICAL);
-        mRecyclerView.setLayoutManager(mLayoutManager);
+        GridLayoutManager mLayoutManager = new GridLayoutManager(this, 2) {
+            @Override
+            public void onLayoutCompleted(RecyclerView.State state) {
+                super.onLayoutCompleted(state);
+                memoGallery.post(() -> keepCompactPreviewClear(this));
+            }
 
+            @Override
+            public int scrollVerticallyBy(int dy, RecyclerView.Recycler recycler, RecyclerView.State state) {
+                int scrolled = super.scrollVerticallyBy(dy, recycler, state);
+                if (!mAdapter.hasAlignedBottom()) {
+                    memoGallery.post(() -> keepCompactPreviewClear(this));
+                }
+                return scrolled;
+            }
+        };
+        compactGallery = mLayoutManager;
+        mLayoutManager.setSpanSizeLookup(new GridLayoutManager.SpanSizeLookup() {
+            @Override
+            public int getSpanSize(int position) {
+                int count = mAdapter.getItemCount();
+                return count == 2 || (count % 2 == 1 && position == count - 1) ? 2 : 1;
+            }
+        });
         // Initialize a new instance of RecyclerView Adapter instance
-        mAdapter = new MemoEntityAdapter(this, this.memoEntities);
+        mAdapter = new MemoEntityAdapter(this);
 
         // Set the adapter for RecyclerView
         mRecyclerView.setAdapter(mAdapter);
+        submitMemos(initialMemos);
+        new ItemTouchHelper(new ItemTouchHelper.SimpleCallback(
+                0, ItemTouchHelper.LEFT | ItemTouchHelper.RIGHT) {
+            @Override
+            public boolean onMove(RecyclerView recyclerView, RecyclerView.ViewHolder source,
+                                  RecyclerView.ViewHolder target) {
+                return false;
+            }
+
+            @Override
+            public float getSwipeThreshold(RecyclerView.ViewHolder viewHolder) {
+                // ItemTouchHelper measures the threshold against the RecyclerView width.
+                return 0.35f * viewHolder.itemView.getWidth() / mRecyclerView.getWidth();
+            }
+
+            @Override
+            public void onSwiped(RecyclerView.ViewHolder viewHolder, int direction) {
+                int position = viewHolder.getBindingAdapterPosition();
+                if (position != RecyclerView.NO_POSITION) {
+                    MemoEntity memo = mAdapter.getCurrentList().get(position);
+                    mAdapter.notifyItemChanged(position);
+                    confirmMemoRemoval(memo);
+                }
+            }
+        }).attachToRecyclerView(mRecyclerView);
 
         final MainActivity self = this;
 
         FloatingActionButton fab = new FloatingActionButton(this);
+        addButton = fab;
 //        fab.setId(View.generateViewId());
         fab.setOnClickListener(new View.OnClickListener() {
             @Override
@@ -84,16 +146,15 @@ public class MainActivity extends AppCompatActivity {
                 MemoGroupDbModel memoGroupDbModel = new MemoGroupDbModel(self);
                 MemoGroupEntity memoGroupEntity = memoGroupDbModel.findMemoGroupById(1);
                 currentMemoEntity.setGroup(memoGroupEntity);
-                Intent memoIntent = new Intent(MainActivity.this, MemoActivity.class);
-                memoIntent.putExtra("memoEntity", currentMemoEntity);
-
-                MainActivity.this.startActivityForResult(memoIntent, ResultCode.RESULT_INSERT);
+                openMemo(currentMemoEntity);
             }
         });
         fab.setImageResource(R.drawable.add);
-        fab.setSize(FloatingActionButton.SIZE_MINI);
-        fab.setBackgroundTintList(ColorStateList.valueOf(getResources().getColor(R.color.colorPrimaryDark)));
-        fab.setRippleColor(getResources().getColor(R.color.blue));
+        fab.setContentDescription(getString(R.string.add_memo));
+        int buttonSize = getResources().getDimensionPixelSize(R.dimen.fab_size);
+        fab.setCustomSize(buttonSize);
+        fab.setBackgroundTintList(ColorStateList.valueOf(getColor(R.color.colorPrimaryDark)));
+        fab.setRippleColor(getColor(R.color.blue));
         fab.setFocusable(true);
 
         RelativeLayout.LayoutParams layout = new RelativeLayout.LayoutParams(
@@ -102,57 +163,85 @@ public class MainActivity extends AppCompatActivity {
         );
 
         layout.addRule(RelativeLayout.ALIGN_PARENT_BOTTOM);
-        layout.addRule(RelativeLayout.ALIGN_PARENT_RIGHT);
-        layout.setMargins(10,10,10,10);
+        layout.addRule(RelativeLayout.ALIGN_PARENT_END);
+        int margin = getResources().getDimensionPixelSize(R.dimen.fab_margin);
+        layout.setMargins(margin, margin, margin, margin);
         fab.setLayoutParams(layout);
+        mRecyclerView.addOnLayoutChangeListener((view, left, top, right, bottom,
+                                               oldLeft, oldTop, oldRight, oldBottom) ->
+                view.post(() -> {
+                    mAdapter.setGalleryHeight(view.getHeight());
+                    if (right - left != oldRight - oldLeft) {
+                        mAdapter.resetBottomAlignment();
+                    }
+                }));
 
         this.mRelativeLayout.addView(fab);
     }
 
     @Override
-    public void onResume() {
-        this.mAdapter.notifyDataSetChanged();
+    protected void onResume() {
         super.onResume();
+        showOverviewHint();
     }
 
     @Override
-    protected void onActivityResult (int requestCode, int resultCode, Intent data) {
-        boolean dataChanged = false;
+    protected void onStop() {
+        onboarding.dismiss();
+        super.onStop();
+    }
 
-        if (null != data
-            && data.hasExtra("memoEntityChanged")
-        ) {
-            dataChanged = data.getBooleanExtra("memoEntityChanged", false);
-        }
+    private void showOverviewHint() {
+        mRelativeLayout.post(() -> {
+            if (addButton != null && getLifecycle().getCurrentState().isAtLeast(Lifecycle.State.RESUMED)) {
+                Onboarding.Hint hint = mAdapter.getItemCount() == 0
+                        ? Onboarding.Hint.CREATE : Onboarding.Hint.REMOVE;
+                onboarding.showOnce(mRelativeLayout, addButton, hint);
+            }
+        });
+    }
 
-        Log.d("MEMOENTITYCHANGED?", ""+dataChanged);
+    public void openMemo(MemoEntity memo) {
+        Intent intent = new Intent(this, MemoActivity.class);
+        intent.putExtra("memoEntity", memo);
+        memoEditor.launch(intent);
+    }
 
-        if (!dataChanged) {
-            this.mAdapter.notifyDataSetChanged();
+    private void submitMemos(ArrayList<MemoEntity> memos) {
+        mAdapter.submitList(memos, () -> {
+            RecyclerView.LayoutManager current = memoGallery.getLayoutManager();
+            boolean staggered = MemoEntityAdapter.usesStaggeredLayout(mAdapter.getItemCount());
+            if (current == null || staggered != (current instanceof StaggeredGridLayoutManager)) {
+                memoGallery.setLayoutManager(staggered
+                        ? new BottomAlignedGallery(memoGallery, mAdapter) : compactGallery);
+            }
+            showOverviewHint();
+        });
+    }
+
+    private void keepCompactPreviewClear(GridLayoutManager layoutManager) {
+        if (memoGallery.getLayoutManager() != layoutManager || mAdapter.hasAlignedBottom()
+                || addButton == null || addButton.getHeight() == 0) {
             return;
         }
-        switch(requestCode) {
-            case (ResultCode.RESULT_UPDATE) :
-            case (ResultCode.RESULT_INSERT) : {
-                if (resultCode == Activity.RESULT_OK) {
-                    MemoEntity passedMemoEntity = data.getParcelableExtra("memoEntity");
-                    MemoEntity foundEntity = null;
-                    for (int i = 0; i < this.memoEntities.size(); i++) {
-                        if (this.memoEntities.get(i).getId() == passedMemoEntity.getId()) {
-                            foundEntity = this.memoEntities.get(i);
-                            break;
-                        }
-                    }
-                    this.memoEntities.add(0, passedMemoEntity);
-
-                    if (null != foundEntity) {
-                        this.memoEntities.remove(foundEntity);
-                    }
-                }
-                break;
-            }
+        int last = mAdapter.getItemCount() - 1;
+        View card = layoutManager.findViewByPosition(last);
+        if (card == null || card.getBottom() + memoGallery.getTop() <= addButton.getTop()) {
+            return;
         }
-        super.onActivityResult(requestCode, resultCode, data);
+        mAdapter.keepPreviewClear(last, card);
+    }
+
+    private void confirmMemoRemoval(MemoEntity memo) {
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.remove_memo_title)
+                .setMessage(R.string.remove_memo_message)
+                .setNegativeButton(R.string.cancel, null)
+                .setPositiveButton(R.string.remove_memo, (dialog, which) -> {
+                    new MemoDbModel(getApplicationContext()).delete(memo);
+                    submitMemos(new MemoDbModel(getApplicationContext()).load());
+                })
+                .show();
     }
 
     @Override

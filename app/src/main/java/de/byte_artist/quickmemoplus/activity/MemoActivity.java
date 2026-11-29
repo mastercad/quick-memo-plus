@@ -6,8 +6,13 @@ import android.app.Activity;
 import android.content.Intent;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.activity.OnBackPressedCallback;
+import androidx.core.content.IntentCompat;
+import androidx.core.os.BundleCompat;
+import androidx.appcompat.widget.TooltipCompat;
+import androidx.lifecycle.Lifecycle;
 
 import android.os.Bundle;
+import android.text.Html;
 import android.util.Log;
 import android.view.View;
 import android.widget.TextView;
@@ -15,6 +20,8 @@ import android.widget.TextView;
 import com.rarepebble.colorpicker.ColorPickerView;
 
 import java.util.List;
+import java.util.Objects;
+import java.util.regex.Pattern;
 
 import de.byte_artist.quickmemoplus.R;
 import de.byte_artist.quickmemoplus.db.MemoDbModel;
@@ -26,7 +33,12 @@ import de.byte_artist.quickmemoplus.service.RichEditor;
 public class MemoActivity extends AppCompatActivity {
 
     private static final int INIT_COLOR_VALUE = 99999999;
+    private static final Pattern STANDALONE_CONTENT = Pattern.compile("<(?:img|hr|input)\\b",
+            Pattern.CASE_INSENSITIVE);
     private MemoEntity memoEntity = null;
+    private boolean memoSaved;
+    private boolean closingEditor;
+    private Onboarding onboarding;
     private int fontColor = -16777216;
     private int backgroundColor = -1;
     private int currentTextColor = INIT_COLOR_VALUE;
@@ -38,18 +50,31 @@ public class MemoActivity extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        onboarding = new Onboarding(this);
 
         try {
             setContentView(R.layout.activity_memo);
+            SystemBarInsets.apply(getWindow(), findViewById(R.id.memo_activity_linear_layout));
+            memoEntity = savedInstanceState == null
+                    ? IntentCompat.getParcelableExtra(getIntent(), "memoEntity", MemoEntity.class)
+                    : BundleCompat.getParcelable(savedInstanceState, "memoEntity", MemoEntity.class);
+            if (savedInstanceState != null && savedInstanceState.getBoolean("memoSaved")) {
+                reportSavedMemo();
+            }
             this.initRichEditor();
             getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
                 @Override
                 public void handleOnBackPressed() {
-                    if (mEditor != null) {
-                        manageTextChanges(mEditor.getHtml());
+                    if (closingEditor) {
+                        return;
                     }
-                    setEnabled(false);
-                    getOnBackPressedDispatcher().onBackPressed();
+                    closingEditor = true;
+                    mEditor.readHtml(html -> {
+                        if (!isDestroyed()) {
+                            manageTextChanges(html);
+                            finish();
+                        }
+                    });
                 }
             });
         } catch (Exception exception) {
@@ -57,10 +82,23 @@ public class MemoActivity extends AppCompatActivity {
         }
     }
 
+    @Override
+    protected void onResume() {
+        super.onResume();
+        View content = findViewById(R.id.memo_activity_linear_layout);
+        if (content != null && mEditor != null) {
+            content.post(() -> {
+                if (getLifecycle().getCurrentState().isAtLeast(Lifecycle.State.RESUMED)) {
+                    onboarding.showOnce(content, findViewById(R.id.horizontalScrollView), Onboarding.Hint.EDIT);
+                }
+            });
+        }
+    }
+
     private void initRichEditor() {
 
         mEditor = findViewById(R.id.editor);
-        mEditor.setDrawingCacheEnabled(false);
+        TooltipCompat.setTooltipText(findViewById(R.id.action_bold), getString(R.string.btn_set_text_bold));
         final MemoActivity self = this;
 
         mEditor.setEditorHeight(200);
@@ -79,10 +117,7 @@ public class MemoActivity extends AppCompatActivity {
             }
         });
 
-        final MemoEntity memoEntity = getIntent().getParcelableExtra("memoEntity");
-
         if (memoEntity != null) {
-            this.memoEntity = memoEntity;
             mEditor.setHtml(memoEntity.getText());
         }
 
@@ -375,32 +410,30 @@ public class MemoActivity extends AppCompatActivity {
     }
 
     private void manageTextChanges(String text) {
-
-        Intent resultIntent = new Intent();
-
-        if (0 < text.length()
-            && !text.equals(memoEntity.getText())
-            || INIT_COLOR_VALUE != currentTextColor
-            || INIT_COLOR_VALUE != currentTextBackgroundColor
-        ) {
-            memoEntity.setText(text);
-            MemoDbModel memoDbModel = new MemoDbModel(this);
-            ensureMemoGroupIsSet(memoEntity);
-
-            if (0 < memoEntity.getId()) {
-                memoDbModel.update(memoEntity);
-            } else {
-                memoDbModel.insert(memoEntity);
-            }
-            resultIntent.putExtra("memoEntityChanged", true);
-//        } else {
-//            resultIntent.putExtra("memoEntityChanged", false);
+        if (memoEntity == null || text == null || Objects.equals(text, memoEntity.getText())) {
+            return;
         }
-        // this leads that every view leads in a reordering of main activity memo list
-        resultIntent.putExtra("memoEntityChanged", true);
-        resultIntent.putExtra("memoEntity", memoEntity);
+        boolean isNew = memoEntity.getId() == 0;
+        if (isNew && !STANDALONE_CONTENT.matcher(text).find()
+                && Html.fromHtml(text, Html.FROM_HTML_MODE_LEGACY).toString()
+                        .replace('\u00a0', ' ').trim().isEmpty()) {
+            return;
+        }
 
-        setResult(Activity.RESULT_OK, resultIntent);
+        memoEntity.setText(text);
+        ensureMemoGroupIsSet(memoEntity);
+        MemoDbModel memoDbModel = new MemoDbModel(this);
+        if (isNew) {
+            memoDbModel.insert(memoEntity);
+        } else {
+            memoDbModel.update(memoEntity);
+        }
+        reportSavedMemo();
+    }
+
+    private void reportSavedMemo() {
+        memoSaved = true;
+        setResult(Activity.RESULT_OK);
     }
 
     private void ensureMemoGroupIsSet(MemoEntity memoEntity) {
@@ -413,7 +446,30 @@ public class MemoActivity extends AppCompatActivity {
     }
 
     @Override
+    protected void onSaveInstanceState(Bundle outState) {
+        if (mEditor != null) {
+            manageTextChanges(mEditor.getHtml());
+        }
+        outState.putParcelable("memoEntity", memoEntity);
+        outState.putBoolean("memoSaved", memoSaved);
+        super.onSaveInstanceState(outState);
+    }
+
+    @Override
+    protected void onPause() {
+        if (mEditor != null && !closingEditor) {
+            mEditor.readHtml(html -> {
+                if (!isDestroyed()) {
+                    manageTextChanges(html);
+                }
+            });
+        }
+        super.onPause();
+    }
+
+    @Override
     protected void onStop() {
+        onboarding.dismiss();
         if (null != mEditor) {
             manageTextChanges(mEditor.getHtml());
         }
