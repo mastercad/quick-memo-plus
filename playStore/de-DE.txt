@@ -1,0 +1,7 @@
+QuickMemo+ ist ein Notizblock für den Alltag. Halte eine Idee fest, schreibe einen Einkaufszettel oder sammle Aufgaben für später. Tippe auf das Plus und schreib los. Wenn du die Notiz verlässt, werden deine Änderungen automatisch gespeichert.
+
+Deine Notizen erscheinen als kleine Tafeln. Bei längerem Text siehst du eine Vorschau. Wenn du nur noch ein Wort aus der Notiz weißt, findet die Lupe es auch mitten im Text. Zuletzt erstellte oder bearbeitete Notizen stehen oben. Beim Lesen bleibt jede Notiz an ihrem Platz.
+
+Streiche erledigte Aufgaben oder eingekaufte Dinge mit einem Wisch durch. Wische in die andere Richtung, um eine Zeile wieder lesbar zu machen. Für längere Notizen kannst du etwa Überschriften, Farben und Listen verwenden und Bilder oder Links einfügen. Wenn du eine Tafel zur Seite wischst, fragt die App vor dem Entfernen nach.
+
+Kurze Hinweise helfen dir beim Einstieg. Auf unterstützten Geräten kann Android dir beim Deinstallieren anbieten, deine Notizen zu behalten.

@@ -1,0 +1,33 @@
+name: Update Google Play description
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'playStore/*.txt'
+      - 'playStore/update_listing.py'
+      - '.github/workflows/play-listing.yaml'
+  workflow_dispatch:
+
+concurrency:
+  group: google-play-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  listing:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Install Google authentication library
+        run: |
+          python3 -m venv "$RUNNER_TEMP/play-listing"
+          "$RUNNER_TEMP/play-listing/bin/python" -m pip install 'google-auth[requests]>=2,<3'
+      - name: Submit localized descriptions to Google Play
+        env:
+          PLAY_SERVICE_ACCOUNT: ${{ secrets.SERVICE_ACCOUNT }}
+        run: '"$RUNNER_TEMP/play-listing/bin/python" playStore/update_listing.py'
