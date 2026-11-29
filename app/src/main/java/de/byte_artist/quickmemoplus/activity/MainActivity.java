@@ -6,9 +6,12 @@ import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.appcompat.widget.SearchView;
+import androidx.appcompat.widget.Toolbar;
 
 import android.content.res.ColorStateList;
 import android.os.Bundle;
+import android.text.Html;
 import androidx.recyclerview.widget.RecyclerView;
 import androidx.recyclerview.widget.GridLayoutManager;
 import androidx.recyclerview.widget.ItemTouchHelper;
@@ -23,6 +26,7 @@ import android.widget.RelativeLayout;
 import android.widget.Toast;
 
 import java.util.ArrayList;
+import java.util.Locale;
 
 import de.byte_artist.quickmemoplus.R;
 import de.byte_artist.quickmemoplus.adapter.MemoEntityAdapter;
@@ -34,12 +38,18 @@ import de.byte_artist.quickmemoplus.entity.MemoGroupEntity;
 
 public class MainActivity extends AppCompatActivity {
 
+    private static final String SEARCH_QUERY_STATE = "search_query";
+    private static final String SEARCH_OPEN_STATE = "search_open";
+
     private RelativeLayout mRelativeLayout;
     private RecyclerView memoGallery;
     private GridLayoutManager compactGallery;
     private MemoEntityAdapter mAdapter;
     private Onboarding onboarding;
     private FloatingActionButton addButton;
+    private ArrayList<MemoEntity> allMemos = new ArrayList<>();
+    private MenuItem memoSearch;
+    private String searchQuery = "";
     private final ActivityResultLauncher<Intent> memoEditor = registerForActivityResult(
             new ActivityResultContracts.StartActivityForResult(), result -> {
                 if (result.getResultCode() == RESULT_OK) {
@@ -107,6 +117,7 @@ public class MainActivity extends AppCompatActivity {
 
         // Set the adapter for RecyclerView
         mRecyclerView.setAdapter(mAdapter);
+        configureSearch(savedInstanceState);
         submitMemos(initialMemos);
         new ItemTouchHelper(new ItemTouchHelper.SimpleCallback(
                 0, ItemTouchHelper.LEFT | ItemTouchHelper.RIGHT) {
@@ -180,6 +191,63 @@ public class MainActivity extends AppCompatActivity {
     }
 
     @Override
+    protected void onSaveInstanceState(Bundle outState) {
+        outState.putString(SEARCH_QUERY_STATE, searchQuery);
+        outState.putBoolean(SEARCH_OPEN_STATE, memoSearch.isActionViewExpanded());
+        super.onSaveInstanceState(outState);
+    }
+
+    private void configureSearch(Bundle savedInstanceState) {
+        Toolbar toolbar = findViewById(R.id.my_toolbar);
+        toolbar.inflateMenu(R.menu.memo_search);
+        memoSearch = toolbar.getMenu().findItem(R.id.action_search_memos);
+        SearchView searchView = (SearchView) memoSearch.getActionView();
+        searchView.setQueryHint(getString(R.string.search_memos));
+        searchView.setOnQueryTextListener(new SearchView.OnQueryTextListener() {
+            @Override
+            public boolean onQueryTextSubmit(String query) {
+                searchView.clearFocus();
+                return true;
+            }
+
+            @Override
+            public boolean onQueryTextChange(String query) {
+                setSearchQuery(query);
+                return true;
+            }
+        });
+        memoSearch.setOnActionExpandListener(new MenuItem.OnActionExpandListener() {
+            @Override
+            public boolean onMenuItemActionExpand(MenuItem item) {
+                onboarding.dismiss();
+                return true;
+            }
+
+            @Override
+            public boolean onMenuItemActionCollapse(MenuItem item) {
+                setSearchQuery("");
+                return true;
+            }
+        });
+        if (savedInstanceState != null && savedInstanceState.getBoolean(SEARCH_OPEN_STATE)) {
+            String restoredQuery = savedInstanceState.getString(SEARCH_QUERY_STATE, "");
+            searchQuery = restoredQuery;
+            toolbar.post(() -> {
+                memoSearch.expandActionView();
+                searchView.setQuery(restoredQuery, false);
+                searchView.clearFocus();
+            });
+        }
+    }
+
+    private void setSearchQuery(String query) {
+        if (!searchQuery.equals(query)) {
+            searchQuery = query;
+            updateVisibleMemos();
+        }
+    }
+
+    @Override
     protected void onResume() {
         super.onResume();
         showOverviewHint();
@@ -193,7 +261,8 @@ public class MainActivity extends AppCompatActivity {
 
     private void showOverviewHint() {
         mRelativeLayout.post(() -> {
-            if (addButton != null && getLifecycle().getCurrentState().isAtLeast(Lifecycle.State.RESUMED)) {
+            if (addButton != null && !memoSearch.isActionViewExpanded()
+                    && getLifecycle().getCurrentState().isAtLeast(Lifecycle.State.RESUMED)) {
                 Onboarding.Hint hint = mAdapter.getItemCount() == 0
                         ? Onboarding.Hint.CREATE : Onboarding.Hint.REMOVE;
                 onboarding.showOnce(mRelativeLayout, addButton, hint);
@@ -208,13 +277,32 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void submitMemos(ArrayList<MemoEntity> memos) {
-        mAdapter.submitList(memos, () -> {
+        allMemos = memos;
+        updateVisibleMemos();
+    }
+
+    private void updateVisibleMemos() {
+        String query = searchQuery.trim().toLowerCase(Locale.ROOT);
+        ArrayList<MemoEntity> visible = allMemos;
+        if (!query.isEmpty()) {
+            visible = new ArrayList<>();
+            for (MemoEntity memo : allMemos) {
+                String html = memo.getText();
+                if (html != null && Html.fromHtml(html, Html.FROM_HTML_MODE_LEGACY).toString()
+                        .toLowerCase(Locale.ROOT).contains(query)) {
+                    visible.add(memo);
+                }
+            }
+        }
+        mAdapter.submitList(visible, () -> {
             RecyclerView.LayoutManager current = memoGallery.getLayoutManager();
             boolean staggered = MemoEntityAdapter.usesStaggeredLayout(mAdapter.getItemCount());
             if (current == null || staggered != (current instanceof StaggeredGridLayoutManager)) {
                 memoGallery.setLayoutManager(staggered
                         ? new BottomAlignedGallery(memoGallery, mAdapter) : compactGallery);
             }
+            findViewById(R.id.no_search_results).setVisibility(
+                    !query.isEmpty() && mAdapter.getItemCount() == 0 ? View.VISIBLE : View.GONE);
             showOverviewHint();
         });
     }

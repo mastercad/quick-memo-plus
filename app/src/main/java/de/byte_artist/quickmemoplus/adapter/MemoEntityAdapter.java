@@ -8,6 +8,7 @@ import androidx.constraintlayout.widget.ConstraintLayout;
 
 import android.text.Html;
 import android.text.Layout;
+import android.text.Spanned;
 import android.util.LongSparseArray;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -152,8 +153,7 @@ public class MemoEntityAdapter extends ListAdapter<MemoEntity, MemoEntityAdapter
     public void onBindViewHolder(ViewHolder viewHolder, int position){
         MemoEntity memoEntity = getItem(position);
 
-        String html = memoEntity.getText();
-        viewHolder.mTextView.setText(html == null ? "" : Html.fromHtml(html, Html.FROM_HTML_MODE_LEGACY));
+        viewHolder.mTextView.setText(previewText(memoEntity.getText()));
         setPreviewInset(viewHolder.mTextView, memoEntity.getId() == insetMemoId ? previewInset : 0);
 
         ConstraintLayout card = (ConstraintLayout) viewHolder.itemView;
@@ -161,6 +161,22 @@ public class MemoEntityAdapter extends ListAdapter<MemoEntity, MemoEntityAdapter
         int minimum = minimumRowHeight(getItemCount()) - margins.topMargin - margins.bottomMargin;
         card.setMinHeight(Math.max(minimum, alignedHeights.get(memoEntity.getId(), 0)));
         card.setOnClickListener(view -> activity.openMemo(memoEntity));
+    }
+
+    private CharSequence previewText(String html) {
+        if (html == null || html.isEmpty()) {
+            return "";
+        }
+        Spanned preview = Html.fromHtml(html, Html.FROM_HTML_MODE_LEGACY);
+        int end = preview.length();
+        int start = 0;
+        while (start < end && Character.isWhitespace(preview.charAt(start))) {
+            start++;
+        }
+        while (end > start && Character.isWhitespace(preview.charAt(end - 1))) {
+            end--;
+        }
+        return preview.subSequence(start, end);
     }
 
 }

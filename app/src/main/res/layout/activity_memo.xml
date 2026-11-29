@@ -7,6 +7,19 @@
     android:layout_height="match_parent"
     android:background="@android:color/white">
 
+    <androidx.appcompat.widget.Toolbar
+        android:id="@+id/editor_toolbar"
+        android:layout_width="0dp"
+        android:layout_height="?attr/actionBarSize"
+        style="@style/HeaderBar"
+        android:theme="@style/AppTheme.AppBarOverlay"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent"
+        app:navigationContentDescription="@string/back_to_memos"
+        app:navigationIcon="@drawable/ic_arrow_back"
+        app:title="@string/editor_title" />
+
     <de.byte_artist.quickmemoplus.service.RichEditor
         android:id="@+id/editor"
         android:layout_width="match_parent"
@@ -15,13 +28,15 @@
         app:layout_constraintBottom_toTopOf="@+id/horizontalScrollView"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toTopOf="parent" />
+        app:layout_constraintTop_toBottomOf="@id/editor_toolbar" />
 
     <HorizontalScrollView
         android:id="@+id/horizontalScrollView"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:background="@android:color/black"
+        android:background="@color/editor_toolbar_background"
+        android:fillViewport="true"
+        android:scrollbars="none"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
@@ -36,7 +51,7 @@
                 android:id="@+id/action_undo"
                 android:layout_width="48dp"
                 android:layout_height="48dp"
-                android:background="@null"
+                android:background="?attr/selectableItemBackgroundBorderless"
                 android:contentDescription="@string/btn_undo"
                 android:src="@drawable/undo" />
 
@@ -44,7 +59,7 @@
                 android:id="@+id/action_redo"
                 android:layout_width="48dp"
                 android:layout_height="48dp"
-                android:background="@null"
+                android:background="?attr/selectableItemBackgroundBorderless"
                 android:contentDescription="@string/btn_redo"
                 android:src="@drawable/redo" />
 
@@ -54,13 +69,14 @@
                 android:layout_height="48dp"
                 android:background="@null"
                 android:contentDescription="@string/btn_remove_formats_from_selection"
+                android:visibility="gone"
                 android:src="@drawable/remove_format" />
 
             <ImageButton
                 android:id="@+id/action_bold"
                 android:layout_width="48dp"
                 android:layout_height="48dp"
-                android:background="@null"
+                android:background="?attr/selectableItemBackgroundBorderless"
                 android:contentDescription="@string/btn_set_text_bold"
                 android:src="@drawable/bold" />
 
@@ -68,7 +84,7 @@
                 android:id="@+id/action_italic"
                 android:layout_width="48dp"
                 android:layout_height="48dp"
-                android:background="@null"
+                android:background="?attr/selectableItemBackgroundBorderless"
                 android:contentDescription="@string/btn_set_text_italic"
                 android:src="@drawable/italic" />
 
@@ -78,6 +94,7 @@
                 android:layout_height="48dp"
                 android:background="@null"
                 android:contentDescription="@string/btn_subscript_text"
+                android:visibility="gone"
                 android:src="@drawable/subscript" />
 
             <ImageButton
@@ -86,6 +103,7 @@
                 android:layout_height="48dp"
                 android:background="@null"
                 android:contentDescription="@string/btn_superscripe_text"
+                android:visibility="gone"
                 android:src="@drawable/superscript" />
 
             <ImageButton
@@ -94,6 +112,7 @@
                 android:layout_height="48dp"
                 android:background="@null"
                 android:contentDescription="@string/btn_strikethrough_text"
+                android:visibility="gone"
                 android:src="@drawable/strikethrough" />
 
             <ImageButton
@@ -102,6 +121,7 @@
                 android:layout_height="48dp"
                 android:background="@null"
                 android:contentDescription="@string/btn_underline_text"
+                android:visibility="gone"
                 android:src="@drawable/underline" />
 
             <ImageButton
@@ -110,6 +130,7 @@
                 android:layout_height="48dp"
                 android:background="@null"
                 android:contentDescription="@string/btn_line"
+                android:visibility="gone"
                 android:src="@drawable/line" />
 
             <ImageButton
@@ -118,6 +139,7 @@
                 android:layout_height="48dp"
                 android:background="@null"
                 android:contentDescription="@string/btn_insert_heading_1"
+                android:visibility="gone"
                 android:src="@drawable/h1" />
 
             <ImageButton
@@ -126,6 +148,7 @@
                 android:layout_height="48dp"
                 android:background="@null"
                 android:contentDescription="@string/btn_insert_heading_2"
+                android:visibility="gone"
                 android:src="@drawable/h2" />
 
             <ImageButton
@@ -134,6 +157,7 @@
                 android:layout_height="48dp"
                 android:background="@null"
                 android:contentDescription="@string/btn_insert_heading_3"
+                android:visibility="gone"
                 android:src="@drawable/h3" />
 
             <ImageButton
@@ -142,6 +166,7 @@
                 android:layout_height="48dp"
                 android:background="@null"
                 android:contentDescription="@string/btn_insert_heading_4"
+                android:visibility="gone"
                 android:src="@drawable/h4" />
 
             <ImageButton
@@ -150,6 +175,7 @@
                 android:layout_height="48dp"
                 android:background="@null"
                 android:contentDescription="@string/btn_insert_heading_5"
+                android:visibility="gone"
                 android:src="@drawable/h5" />
 
             <ImageButton
@@ -158,6 +184,7 @@
                 android:layout_height="48dp"
                 android:background="@null"
                 android:contentDescription="@string/btn_insert_heading_6"
+                android:visibility="gone"
                 android:src="@drawable/h6" />
 
             <ImageButton
@@ -166,6 +193,7 @@
                 android:layout_height="48dp"
                 android:background="@null"
                 android:contentDescription="@string/btn_set_text_color"
+                android:visibility="gone"
                 android:src="@drawable/txt_color" />
 
             <ImageButton
@@ -174,6 +202,7 @@
                 android:layout_height="48dp"
                 android:background="@null"
                 android:contentDescription="@string/btn_set_text_background_color"
+                android:visibility="gone"
                 android:src="@drawable/bg_color" />
 
 
@@ -183,6 +212,7 @@
                 android:layout_height="48dp"
                 android:background="@null"
                 android:contentDescription="@string/btn_increase_intend"
+                android:visibility="gone"
                 android:src="@drawable/indent" />
 
             <ImageButton
@@ -191,6 +221,7 @@
                 android:layout_height="48dp"
                 android:background="@null"
                 android:contentDescription="@string/btn_decrease_intend"
+                android:visibility="gone"
                 android:src="@drawable/outdent" />
 
             <ImageButton
@@ -199,6 +230,7 @@
                 android:layout_height="48dp"
                 android:background="@null"
                 android:contentDescription="@string/btn_align_left"
+                android:visibility="gone"
                 android:src="@drawable/justify_left" />
 
             <ImageButton
@@ -207,6 +239,7 @@
                 android:layout_height="48dp"
                 android:background="@null"
                 android:contentDescription="@string/btn_align_center"
+                android:visibility="gone"
                 android:src="@drawable/justify_center" />
 
             <ImageButton
@@ -215,13 +248,14 @@
                 android:layout_height="48dp"
                 android:background="@null"
                 android:contentDescription="@string/btn_align_right"
+                android:visibility="gone"
                 android:src="@drawable/justify_right" />
 
             <ImageButton
                 android:id="@+id/action_insert_bullets"
                 android:layout_width="48dp"
                 android:layout_height="48dp"
-                android:background="@null"
+                android:background="?attr/selectableItemBackgroundBorderless"
                 android:contentDescription="@string/btn_create_bullet_list"
                 android:src="@drawable/bullets" />
 
@@ -231,6 +265,7 @@
                 android:layout_height="48dp"
                 android:background="@null"
                 android:contentDescription="@string/btn_create_numbered_list"
+                android:visibility="gone"
                 android:src="@drawable/numbers" />
 
             <ImageButton
@@ -239,6 +274,7 @@
                 android:layout_height="48dp"
                 android:background="@null"
                 android:contentDescription="@string/btn_insert_block_quote"
+                android:visibility="gone"
                 android:src="@drawable/blockquote" />
 
             <ImageButton
@@ -247,6 +283,7 @@
                 android:layout_height="48dp"
                 android:background="@null"
                 android:contentDescription="@string/btn_insert_image"
+                android:visibility="gone"
                 android:src="@drawable/insert_image" />
 
             <ImageButton
@@ -255,7 +292,21 @@
                 android:layout_height="48dp"
                 android:background="@null"
                 android:contentDescription="@string/btn_insert_link"
+                android:visibility="gone"
                 android:src="@drawable/insert_link" />
+
+            <Space
+                android:layout_width="0dp"
+                android:layout_height="1dp"
+                android:layout_weight="1" />
+
+            <ImageButton
+                android:id="@+id/action_more_formatting"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/more_formatting"
+                android:src="@drawable/ic_more_horizontal" />
 
         </LinearLayout>
     </HorizontalScrollView>

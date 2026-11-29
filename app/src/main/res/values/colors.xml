@@ -5,4 +5,5 @@
     <color name="colorAccent">#FF4081</color>
     <color name="grey">#ffd3d3d3</color>
     <color name="blue">#ff82e0ff</color>
+    <color name="editor_toolbar_background">#252A35</color>
 </resources>

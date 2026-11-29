@@ -9,11 +9,14 @@ import androidx.activity.OnBackPressedCallback;
 import androidx.core.content.IntentCompat;
 import androidx.core.os.BundleCompat;
 import androidx.appcompat.widget.TooltipCompat;
+import androidx.appcompat.widget.PopupMenu;
+import androidx.appcompat.widget.Toolbar;
 import androidx.lifecycle.Lifecycle;
 
 import android.os.Bundle;
 import android.text.Html;
 import android.util.Log;
+import android.view.Menu;
 import android.view.View;
 import android.widget.TextView;
 
@@ -62,23 +65,59 @@ public class MemoActivity extends AppCompatActivity {
                 reportSavedMemo();
             }
             this.initRichEditor();
+            Toolbar toolbar = findViewById(R.id.editor_toolbar);
+            toolbar.setNavigationOnClickListener(view -> finishEditing());
+            findViewById(R.id.action_more_formatting).setOnClickListener(this::showFormattingMenu);
             getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
                 @Override
                 public void handleOnBackPressed() {
-                    if (closingEditor) {
-                        return;
-                    }
-                    closingEditor = true;
-                    mEditor.readHtml(html -> {
-                        if (!isDestroyed()) {
-                            manageTextChanges(html);
-                            finish();
-                        }
-                    });
+                    finishEditing();
                 }
             });
         } catch (Exception exception) {
             Log.e("MemoActivity:", exception.getMessage(), exception);
+        }
+    }
+
+    private void finishEditing() {
+        if (closingEditor) {
+            return;
+        }
+        closingEditor = true;
+        mEditor.readHtml(html -> {
+            if (!isDestroyed()) {
+                manageTextChanges(html);
+                finish();
+            }
+        });
+    }
+
+    private void showFormattingMenu(View anchor) {
+        PopupMenu popup = new PopupMenu(this, anchor);
+        Menu menu = popup.getMenu();
+        addFormattingOptions(menu.addSubMenu(R.string.formatting_text),
+                R.id.action_underline, R.id.action_strikethrough,
+                R.id.action_txt_color, R.id.action_bg_color,
+                R.id.action_subscript, R.id.action_superscript, R.id.action_remove_format);
+        addFormattingOptions(menu.addSubMenu(R.string.formatting_headings),
+                R.id.action_heading1, R.id.action_heading2, R.id.action_heading3,
+                R.id.action_heading4, R.id.action_heading5, R.id.action_heading6);
+        addFormattingOptions(menu.addSubMenu(R.string.formatting_paragraph),
+                R.id.action_align_left, R.id.action_align_center, R.id.action_align_right,
+                R.id.action_indent, R.id.action_outdent);
+        addFormattingOptions(menu.addSubMenu(R.string.formatting_insert),
+                R.id.action_insert_numbers, R.id.action_line, R.id.action_blockquote,
+                R.id.action_insert_image, R.id.action_insert_link);
+        popup.setOnMenuItemClickListener(item -> {
+            View action = findViewById(item.getItemId());
+            return action != null && action.performClick();
+        });
+        popup.show();
+    }
+
+    private void addFormattingOptions(Menu menu, int... actions) {
+        for (int action : actions) {
+            menu.add(Menu.NONE, action, Menu.NONE, findViewById(action).getContentDescription());
         }
     }
 

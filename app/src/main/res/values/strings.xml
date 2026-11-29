@@ -2,6 +2,15 @@
 <resources>
     <string name="app_name">QuickMemo+</string>
     <string name="add_memo">Neue Notiz</string>
+    <string name="search_memos">Notizen suchen</string>
+    <string name="no_search_results">Keine passenden Notizen gefunden.</string>
+    <string name="editor_title">Notiz</string>
+    <string name="back_to_memos">Zurück zur Übersicht</string>
+    <string name="more_formatting">Mehr Formatierungen</string>
+    <string name="formatting_text">Textstil</string>
+    <string name="formatting_headings">Überschriften</string>
+    <string name="formatting_paragraph">Absatz</string>
+    <string name="formatting_insert">Einfügen</string>
     <string name="onboarding_create">Tippe auf +, um deine erste Notiz zu schreiben.</string>
     <string name="onboarding_edit">Deine Notiz wird automatisch gespeichert. Wische in Schreibrichtung, um eine Zeile durchzustreichen, und zurück, um sie freizugeben.</string>
     <string name="onboarding_remove">Wische eine Tafel zur Seite, um die Löschbestätigung zu öffnen.</string>

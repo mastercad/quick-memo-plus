@@ -2,6 +2,15 @@
 <resources>
     <string name="app_name">QuickMemo+</string>
     <string name="add_memo">New note</string>
+    <string name="search_memos">Search notes</string>
+    <string name="no_search_results">No matching notes found.</string>
+    <string name="editor_title">Note</string>
+    <string name="back_to_memos">Back to notes</string>
+    <string name="more_formatting">More formatting</string>
+    <string name="formatting_text">Text style</string>
+    <string name="formatting_headings">Headings</string>
+    <string name="formatting_paragraph">Paragraph</string>
+    <string name="formatting_insert">Insert</string>
     <string name="onboarding_create">Tap + to write your first note.</string>
     <string name="onboarding_edit">Your note saves automatically. Swipe in the writing direction to cross out a line, and swipe back to undo it.</string>
     <string name="onboarding_remove">Swipe a card sideways to open the delete confirmation.</string>
