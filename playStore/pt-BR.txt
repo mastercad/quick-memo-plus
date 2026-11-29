@@ -1,4 +1,4 @@
-QuickMemo+ é um bloco de notas para o dia a dia. Anote uma ideia, faça uma lista de compras ou registre tarefas para depois. Toque no botão + e comece a escrever. As alterações são salvas automaticamente ao sair da nota.
+QuickMemo+ (Quick Memo Plus) é um bloco de notas para o dia a dia. Anote uma ideia, faça uma lista de compras ou registre tarefas para depois. Toque no botão + e comece a escrever. As alterações são salvas automaticamente ao sair da nota.
 
 As notas aparecem em cartões, com uma prévia das mais longas. Se você só se lembrar de uma palavra, pode buscá-la em todo o texto. Notas novas ou editadas recentemente aparecem no topo. Abrir uma nota para ler mantém a posição dela.
 

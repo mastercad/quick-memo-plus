@@ -1,4 +1,4 @@
-QuickMemo+ is a notepad for everyday life. Capture an idea, make a shopping list, or write down tasks for later. Tap the plus button and start writing. Your changes are saved automatically when you leave the note.
+QuickMemo+ (Quick Memo Plus) is a notepad for everyday life. Capture an idea, make a shopping list, or write down tasks for later. Tap the plus button and start writing. Your changes are saved automatically when you leave the note.
 
 Your notes appear as cards, with a preview for longer notes. If you remember just one word, search can find it anywhere in the note. New and recently edited notes appear at the top. Reading a note keeps it where it is.
 
