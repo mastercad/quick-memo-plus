@@ -348,7 +348,7 @@ public class MainActivity extends AppCompatActivity {
 
         //noinspection SimplifiableIfStatement
         if (id == R.id.menu_all_memos) {
-            Toast.makeText(MainActivity.this, "Action clicked", Toast.LENGTH_LONG).show();
+            Toast.makeText(MainActivity.this, R.string.all_notes_selected, Toast.LENGTH_LONG).show();
             return true;
         }
 

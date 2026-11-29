@@ -19,6 +19,7 @@
     <string name="remove_memo_message">Die Notiz wird aus der Übersicht entfernt.</string>
     <string name="remove_memo">Entfernen</string>
     <string name="action_settings">Einstellungen</string>
+    <string name="all_notes_selected">Alle Notizen werden angezeigt.</string>
     <string name="memo_group_default">Meine Gruppe</string>
     <string name="menu_all_memos">Alle Notizen</string>
     <string name="menu_memo_trash">Papierkorb</string>

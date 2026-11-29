@@ -1,0 +1,7 @@
+QuickMemo+ es un bloc de notas para el día a día. Anota una idea, haz una lista de compras o apunta tareas para más tarde. Toca el botón + y empieza a escribir. Tus cambios se guardan automáticamente cuando sales de la nota.
+
+Las notas aparecen como tarjetas, con una vista previa para las más largas. Si solo recuerdas una palabra, puedes buscarla en todo el texto. Las notas nuevas o recién editadas aparecen arriba. Abrir una nota para leerla conserva su posición.
+
+Desliza sobre una línea para tachar una tarea o un artículo de tu lista de compras. Desliza en el otro sentido para deshacerlo. Puedes usar títulos, colores y listas, e insertar imágenes o enlaces. Si deslizas una tarjeta hacia un lado, la app pide confirmación antes de quitar la nota.
+
+Unos consejos breves te ayudan a empezar. En los dispositivos compatibles, Android puede ofrecerte conservar tus notas cuando desinstales la app.

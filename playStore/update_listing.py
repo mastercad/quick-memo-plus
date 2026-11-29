@@ -1,4 +1,4 @@
-"""Submit the two localized full descriptions via the Google Play Developer API."""
+"""Submit localized full descriptions via the Google Play Developer API."""
 
 import json
 import os
@@ -14,6 +14,11 @@ APP_EDITS = (
 SHORT_DESCRIPTIONS = {
     "de-DE": "Notizen, Einkaufszettel und Aufgaben schnell festhalten.",
     "en-US": "Quickly capture notes, shopping lists, and tasks.",
+    "es-419": "Anota ideas, listas de compras y tareas en un instante.",
+    "fr-FR": "Notez vos idées, listes de courses et tâches en un instant.",
+    "pt-BR": "Anote ideias, listas de compras e tarefas em poucos toques.",
+    "ru-RU": "Быстро записывайте идеи, списки покупок и задачи.",
+    "zh-TW": "隨手記下靈感、購物清單和待辦事項。",
 }
 
 
@@ -61,7 +66,7 @@ def main():
                 raise SystemExit(f"Google Play returned a different description for {language}")
 
         request(session, "POST", f"{edit_url}:commit", "Commit Play edit")
-        print("Google Play accepted the full descriptions for de-DE and en-US.")
+        print(f"Google Play accepted the full descriptions for {', '.join(descriptions)}.")
 
 
 if __name__ == "__main__":

@@ -1,0 +1,7 @@
+QuickMemo+ est un bloc-notes pour le quotidien. Notez une idée, préparez votre liste de courses ou gardez une tâche en tête pour plus tard. Appuyez sur le bouton + pour commencer à écrire. Vos modifications sont enregistrées automatiquement quand vous quittez la note.
+
+Vos notes s’affichent sous forme de cartes, avec un aperçu pour les plus longues. Si vous vous souvenez d’un seul mot, vous pouvez le retrouver dans le texte intégral. Les notes nouvelles ou récemment modifiées s’affichent en haut. La lecture d’une note ne change pas sa place.
+
+Balayez une ligne pour barrer une tâche ou un article de votre liste de courses. Balayez dans l’autre sens pour annuler. Vous pouvez ajouter des titres, des couleurs, des listes, des images et des liens. Si vous balayez une carte sur le côté, l’application vous demande de confirmer avant de retirer la note.
+
+De courtes astuces vous aident à démarrer. Sur les appareils compatibles, Android peut vous proposer de conserver vos notes lors de la désinstallation.
