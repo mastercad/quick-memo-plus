@@ -16,7 +16,7 @@ jobs:
   publish:
     name: Publish production release
     needs: test
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     permissions:
       contents: read
     steps:
@@ -27,8 +27,10 @@ jobs:
           java-version: '17'
           cache: gradle
       - uses: gradle/actions/wrapper-validation@v4
-      - name: Install Android SDK Platform
-        run: sdkmanager "platforms;android-37.0"
+      - uses: android-actions/setup-android@v3
+        with:
+          cmdline-tools-version: '14742923'
+          packages: 'platforms;android-37.0'
       - name: Set unique Play Store version code
         run: echo "CI_VERSION_CODE=$((100000 + GITHUB_RUN_NUMBER * 10 + GITHUB_RUN_ATTEMPT))" >> "$GITHUB_ENV"
       - name: Restore release keystore

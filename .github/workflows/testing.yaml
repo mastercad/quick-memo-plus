@@ -2,12 +2,13 @@ name: Android quality checks
 
 on:
   workflow_call:
+  workflow_dispatch:
   pull_request:
     branches: [main]
 
 jobs:
   test:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     permissions:
       contents: read
     steps:
@@ -18,10 +19,12 @@ jobs:
           java-version: '17'
           cache: gradle
       - uses: gradle/actions/wrapper-validation@v4
+      - uses: android-actions/setup-android@v3
+        with:
+          cmdline-tools-version: '14742923'
+          packages: 'platforms;android-37.0'
       - name: Build E2E APK and run release lint
-        run: |
-          sdkmanager "platforms;android-37.0"
-          ./gradlew :app:assembleE2e test lintRelease --stacktrace
+        run: ./gradlew :app:assembleE2e test lintRelease --stacktrace
       - uses: actions/upload-artifact@v4
         with:
           name: quickmemo-e2e-apk
@@ -43,7 +46,7 @@ jobs:
   e2e:
     name: Android image ${{ matrix.image }} E2E
     needs: [test, e2e-matrix]
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 45
     strategy:
       fail-fast: false
