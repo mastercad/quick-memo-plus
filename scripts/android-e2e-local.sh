@@ -63,7 +63,8 @@ while read -r api image target arch; do
             continue
         fi
     fi
-    "$sdk/emulator/emulator" -avd "$name" -port "$port" -no-window -no-snapshot -no-audio -skin 1080x2400 -gpu swiftshader > "build/e2e/api-$image-emulator.log" 2>&1 &
+    "$sdk/emulator/emulator" -avd "$name" -port "$port" -no-window -no-snapshot -no-audio \
+        -skin 1080x2400 -gpu swiftshader -partition-size 8192 > "build/e2e/api-$image-emulator.log" 2>&1 &
     emulator_pid=$!
     boot_deadline=$((SECONDS + 600))
     booted=false

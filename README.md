@@ -41,10 +41,11 @@ Auf einem bereits gestarteten Emulator lässt sich auch ein einzelner Test ausf�
 ANDROID_SERIAL=emulator-5554 E2E_FILTER=keyboard node scripts/android-e2e.mjs
 ```
 
-`all` führt die Funktions- und Regressionstests aus. Wenn ein reguläres
-GitHub-Release veröffentlicht wird, führt GitHub Actions die Android-Matrix aus.
-Sobald sie erfolgreich ist, lädt der Workflow das signierte App-Bundle und die
-lokalisierten Versionshinweise aus `whatsNew/` zu Google Play Production hoch.
+`all` führt die Funktions- und Regressionstests aus. Für eine Veröffentlichung
+den Workflow **Release QuickMemo+** auf `main` mit dem gewünschten Tag starten.
+Nach erfolgreichem Build, Release-Lint und bestandener Android-Matrix erstellt
+der Workflow das GitHub-Release und liefert das signierte App-Bundle samt
+lokalisierten Versionshinweisen aus `whatsNew/` an Google Play Production aus.
 Lokal lassen sich die Gruppen
 mit `functional` oder `regressions` gezielt ausführen. Fehler führen zu einem
 Exit-Code ungleich null und erzeugen einen Screenshot und das Emulator-Log.

@@ -72,7 +72,7 @@ jobs:
           target: ${{ matrix.target }}
           arch: ${{ matrix.arch }}
           profile: pixel_6
-          emulator-options: -no-window -gpu swiftshader -no-snapshot -no-audio -no-boot-anim
+          emulator-options: -no-window -gpu swiftshader -no-snapshot -no-audio -no-boot-anim -partition-size 8192
           disable-animations: true
           script: bash -o pipefail -c 'node scripts/android-e2e.mjs 2>&1 | tee android-e2e.log'
       - name: Upload E2E results
@@ -84,3 +84,19 @@ jobs:
             android-e2e.log
             build/e2e/results/
           if-no-files-found: ignore
+
+  qa:
+    name: Android QA gate
+    needs: [test, e2e-matrix, e2e]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require build, lint and all Android tests to pass
+        env:
+          BUILD_RESULT: ${{ needs.test.result }}
+          MATRIX_RESULT: ${{ needs.e2e-matrix.result }}
+          E2E_RESULT: ${{ needs.e2e.result }}
+        run: |
+          printf 'Build and lint: %s\nMatrix setup: %s\nAndroid E2E: %s\n' \
+            "$BUILD_RESULT" "$MATRIX_RESULT" "$E2E_RESULT"
+          test "$BUILD_RESULT" = success && test "$MATRIX_RESULT" = success && test "$E2E_RESULT" = success
