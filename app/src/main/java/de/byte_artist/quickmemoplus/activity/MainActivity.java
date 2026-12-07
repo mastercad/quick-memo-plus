@@ -31,9 +31,7 @@ import java.util.Locale;
 import de.byte_artist.quickmemoplus.R;
 import de.byte_artist.quickmemoplus.adapter.MemoEntityAdapter;
 import de.byte_artist.quickmemoplus.db.MemoDbModel;
-import de.byte_artist.quickmemoplus.db.MemoGroupDbModel;
 import de.byte_artist.quickmemoplus.entity.MemoEntity;
-import de.byte_artist.quickmemoplus.entity.MemoGroupEntity;
 
 
 public class MainActivity extends AppCompatActivity {
@@ -152,12 +150,7 @@ public class MainActivity extends AppCompatActivity {
         fab.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View view) {
-                MemoEntity currentMemoEntity = new MemoEntity();
-
-                MemoGroupDbModel memoGroupDbModel = new MemoGroupDbModel(self);
-                MemoGroupEntity memoGroupEntity = memoGroupDbModel.findMemoGroupById(1);
-                currentMemoEntity.setGroup(memoGroupEntity);
-                openMemo(currentMemoEntity);
+                openMemo(new MemoEntity());
             }
         });
         fab.setImageResource(R.drawable.add);
@@ -272,7 +265,7 @@ public class MainActivity extends AppCompatActivity {
 
     public void openMemo(MemoEntity memo) {
         Intent intent = new Intent(this, MemoActivity.class);
-        intent.putExtra("memoEntity", memo);
+        intent.putExtra(MemoActivity.MEMO_ID, memo.getId());
         memoEditor.launch(intent);
     }
 

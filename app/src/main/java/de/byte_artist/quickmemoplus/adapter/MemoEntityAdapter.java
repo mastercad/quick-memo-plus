@@ -9,6 +9,7 @@ import androidx.constraintlayout.widget.ConstraintLayout;
 import android.text.Html;
 import android.text.Layout;
 import android.text.Spanned;
+import android.text.TextUtils;
 import android.util.LongSparseArray;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -23,6 +24,7 @@ import de.byte_artist.quickmemoplus.activity.MainActivity;
 import de.byte_artist.quickmemoplus.entity.MemoEntity;
 
 public class MemoEntityAdapter extends ListAdapter<MemoEntity, MemoEntityAdapter.ViewHolder> {
+    private static final int MAX_PREVIEW_LENGTH = 2048;
     private static final DiffUtil.ItemCallback<MemoEntity> DIFF = new DiffUtil.ItemCallback<MemoEntity>() {
         @Override
         public boolean areItemsTheSame(MemoEntity oldMemo, MemoEntity newMemo) {
@@ -175,6 +177,13 @@ public class MemoEntityAdapter extends ListAdapter<MemoEntity, MemoEntityAdapter
         }
         while (end > start && Character.isWhitespace(preview.charAt(end - 1))) {
             end--;
+        }
+        if (end - start > MAX_PREVIEW_LENGTH) {
+            end = start + MAX_PREVIEW_LENGTH;
+            if (Character.isHighSurrogate(preview.charAt(end - 1))) {
+                end--;
+            }
+            return TextUtils.concat(preview.subSequence(start, end), "…");
         }
         return preview.subSequence(start, end);
     }

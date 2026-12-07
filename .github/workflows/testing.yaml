@@ -18,5 +18,66 @@ jobs:
           java-version: '17'
           cache: gradle
       - uses: gradle/actions/wrapper-validation@v4
-      - name: Run unit tests and release lint
-        run: ./gradlew test lintRelease --stacktrace
+      - name: Build E2E APK and run release lint
+        run: |
+          sdkmanager "platforms;android-37.0"
+          ./gradlew :app:assembleE2e test lintRelease --stacktrace
+      - uses: actions/upload-artifact@v4
+        with:
+          name: quickmemo-e2e-apk
+          path: app/build/outputs/apk/e2e/app-e2e.apk
+          if-no-files-found: error
+
+  e2e-matrix:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.versions.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - id: versions
+        run: echo "matrix=$(node scripts/android-e2e-matrix.mjs)" >> "$GITHUB_OUTPUT"
+
+  e2e:
+    name: Android image ${{ matrix.image }} E2E
+    needs: [test, e2e-matrix]
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.e2e-matrix.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v4
+        with:
+          name: quickmemo-e2e-apk
+          path: app/build/outputs/apk/e2e
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Run E2E suite
+        uses: reactivecircus/android-emulator-runner@v2.38.0
+        with:
+          api-level: ${{ matrix.image }}
+          target: ${{ matrix.target }}
+          arch: ${{ matrix.arch }}
+          profile: pixel_6
+          emulator-options: -no-window -gpu swiftshader -no-snapshot -no-audio -no-boot-anim
+          disable-animations: true
+          script: bash -o pipefail -c 'node scripts/android-e2e.mjs 2>&1 | tee android-e2e.log'
+      - name: Upload E2E results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-e2e-api-${{ matrix.image }}
+          path: |
+            android-e2e.log
+            build/e2e/results/
+          if-no-files-found: ignore

@@ -7,6 +7,7 @@
     <string name="editor_title">Notiz</string>
     <string name="back_to_memos">Zurück zur Übersicht</string>
     <string name="more_formatting">Mehr Formatierungen</string>
+    <string name="formatting_back">Zurück</string>
     <string name="formatting_text">Textstil</string>
     <string name="formatting_headings">Überschriften</string>
     <string name="formatting_paragraph">Absatz</string>
@@ -59,4 +60,5 @@
     <string name="btn_undo">Rückgängig</string>
     <string name="btn_cancel">Abbrechen</string>
     <string name="btn_ok">OK</string>
+    <string name="insert_checkbox">Checkbox</string>
 </resources>

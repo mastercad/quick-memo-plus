@@ -28,11 +28,17 @@ document.addEventListener("selectionchange", function() { RE.backuprange(); });
 
 // Initializations
 RE.callback = function() {
-    window.location.href = "re-callback://editor/" + encodeURIComponent(RE.getHtml());
+    clearTimeout(RE.pendingCallback);
+    RE.pendingCallback = setTimeout(function() {
+        var undo = document.queryCommandEnabled('undo') ? '1' : '0';
+        var redo = document.queryCommandEnabled('redo') ? '1' : '0';
+        window.location.href = "re-callback://editor/" + undo + redo + "/" + encodeURIComponent(RE.getHtml());
+    }, 0);
 }
 
 RE.setHtml = function(contents) {
     RE.editor.innerHTML = decodeURIComponent(contents.replace(/\+/g, '%20'));
+    RE.editor.removeAttribute('aria-busy');
 }
 
 RE.getHtml = function() {
@@ -92,10 +98,12 @@ RE.setInputEnabled = function(inputEnabled) {
 
 RE.undo = function() {
     document.execCommand('undo', false, null);
+    RE.callback();
 }
 
 RE.redo = function() {
     document.execCommand('redo', false, null);
+    RE.callback();
 }
 
 RE.setBold = function() {
@@ -177,8 +185,14 @@ RE.setBlockquote = function() {
 }
 
 RE.insertImage = function(url, alt) {
-    var html = '<img src="' + url + '" alt="' + alt + '" />';
-    RE.insertHTML(html);
+    url = url.trim();
+    if (!/^(https?:\/\/|file:\/\/\/android_asset\/)/i.test(url)) {
+        return;
+    }
+    var image = document.createElement('img');
+    image.src = url;
+    image.alt = alt;
+    RE.insertHTML(image.outerHTML);
 }
 
 RE.insertHTML = function(html) {
@@ -187,26 +201,28 @@ RE.insertHTML = function(html) {
 }
 
 RE.insertLink = function(url, title) {
+    var link = document.createElement('a');
+    link.href = url;
+    if (!/^(https?:|mailto:|tel:)$/.test(link.protocol)) {
+        return;
+    }
+    link.title = title;
     RE.restorerange();
-    var sel = document.getSelection();
-    if (sel.toString().length == 0) {
-        document.execCommand("insertHTML",false,"<a href='"+url+"'>"+title+"</a>");
-    } else if (sel.rangeCount) {
-       var el = document.createElement("a");
-       el.setAttribute("href", url);
-       el.setAttribute("title", title);
-
-       var range = sel.getRangeAt(0).cloneRange();
-       range.surroundContents(el);
-       sel.removeAllRanges();
-       sel.addRange(range);
-   }
+    var selection = document.getSelection();
+    if (selection.isCollapsed || !selection.rangeCount) {
+        link.textContent = title || url;
+    } else {
+        link.appendChild(selection.getRangeAt(0).cloneContents());
+        Array.prototype.forEach.call(link.querySelectorAll('a'), function(nestedLink) {
+            var parent = nestedLink.parentNode;
+            while (nestedLink.firstChild) {
+                parent.insertBefore(nestedLink.firstChild, nestedLink);
+            }
+            parent.removeChild(nestedLink);
+        });
+    }
+    document.execCommand('insertHTML', false, link.outerHTML);
     RE.callback();
-}
-
-RE.setTodo = function(text) {
-    var html = '<input type="checkbox" name="'+ text +'" value="'+ text +'"/> &nbsp;';
-    document.execCommand('insertHTML', false, html);
 }
 
 RE.prepareInsert = function() {
@@ -229,8 +245,22 @@ RE.restorerange = function(){
     var selection = window.getSelection();
     selection.removeAllRanges();
     var range = document.createRange();
-    range.setStart(RE.currentSelection.startContainer, RE.currentSelection.startOffset);
-    range.setEnd(RE.currentSelection.endContainer, RE.currentSelection.endOffset);
+    var saved = RE.currentSelection;
+    if (saved.startContainer && RE.editor.contains(saved.startContainer)
+            && RE.editor.contains(saved.endContainer)) {
+        try {
+            range.setStart(saved.startContainer, saved.startOffset);
+            range.setEnd(saved.endContainer, saved.endOffset);
+            selection.addRange(range);
+            return;
+        } catch (error) {
+            if (error.name !== 'IndexSizeError') {
+                throw error;
+            }
+        }
+    }
+    range.selectNodeContents(RE.editor);
+    range.collapse(false);
     selection.addRange(range);
 }
 
@@ -303,6 +333,27 @@ RE.removeFormat = function() {
 
 // Event Listeners
 RE.editor.addEventListener("input", RE.callback);
+RE.editor.addEventListener("change", function(event) {
+    var checkbox = event.target;
+    if (checkbox.matches('input[type="checkbox"]')) {
+        var checked = checkbox.checked;
+        var replacement = checkbox.cloneNode();
+        replacement.defaultChecked = checked;
+
+        // Undo restores the original node, including its live checked state.
+        checkbox.checked = checkbox.defaultChecked;
+        var range = document.createRange();
+        range.selectNode(checkbox);
+        var selection = window.getSelection();
+        selection.removeAllRanges();
+        selection.addRange(range);
+        if (!document.execCommand('insertHTML', false, replacement.outerHTML)) {
+            checkbox.checked = checked;
+            checkbox.defaultChecked = checked;
+        }
+        RE.callback();
+    }
+});
 RE.editor.addEventListener("keyup", function(e) {
     var KEY_LEFT = 37, KEY_RIGHT = 39;
     if (e.which == KEY_LEFT || e.which == KEY_RIGHT) {

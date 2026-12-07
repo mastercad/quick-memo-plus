@@ -38,6 +38,11 @@ body {
   background-size: cover;
 }
 
+#editor img {
+  max-width: 100%;
+  height: auto;
+}
+
 #editor[placeholder]:empty:not(:focus):before {
   content: attr(placeholder);
   opacity: .5;

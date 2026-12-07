@@ -2,14 +2,17 @@ package de.byte_artist.quickmemoplus.activity;
 
 import android.app.Dialog;
 import android.graphics.Color;
+import android.graphics.drawable.Drawable;
 import android.app.Activity;
 import android.content.Intent;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.appcompat.content.res.AppCompatResources;
 import androidx.activity.OnBackPressedCallback;
 import androidx.core.content.IntentCompat;
 import androidx.core.os.BundleCompat;
-import androidx.appcompat.widget.TooltipCompat;
+import androidx.core.view.MenuCompat;
 import androidx.appcompat.widget.PopupMenu;
+import androidx.appcompat.widget.TooltipCompat;
 import androidx.appcompat.widget.Toolbar;
 import androidx.lifecycle.Lifecycle;
 
@@ -18,6 +21,7 @@ import android.text.Html;
 import android.util.Log;
 import android.view.Menu;
 import android.view.View;
+import android.view.ViewGroup;
 import android.widget.TextView;
 
 import com.rarepebble.colorpicker.ColorPickerView;
@@ -35,12 +39,14 @@ import de.byte_artist.quickmemoplus.service.RichEditor;
 
 public class MemoActivity extends AppCompatActivity {
 
+    static final String MEMO_ID = "memoId";
     private static final int INIT_COLOR_VALUE = 99999999;
     private static final Pattern STANDALONE_CONTENT = Pattern.compile("<(?:img|hr|input)\\b",
             Pattern.CASE_INSENSITIVE);
     private MemoEntity memoEntity = null;
     private boolean memoSaved;
     private boolean closingEditor;
+    private boolean rendererRecovered;
     private Onboarding onboarding;
     private int fontColor = -16777216;
     private int backgroundColor = -1;
@@ -58,16 +64,18 @@ public class MemoActivity extends AppCompatActivity {
         try {
             setContentView(R.layout.activity_memo);
             SystemBarInsets.apply(getWindow(), findViewById(R.id.memo_activity_linear_layout));
-            memoEntity = savedInstanceState == null
-                    ? IntentCompat.getParcelableExtra(getIntent(), "memoEntity", MemoEntity.class)
-                    : BundleCompat.getParcelable(savedInstanceState, "memoEntity", MemoEntity.class);
+            memoEntity = loadMemo(savedInstanceState);
+            if (memoEntity == null) {
+                finish();
+                return;
+            }
             if (savedInstanceState != null && savedInstanceState.getBoolean("memoSaved")) {
                 reportSavedMemo();
             }
             this.initRichEditor();
             Toolbar toolbar = findViewById(R.id.editor_toolbar);
             toolbar.setNavigationOnClickListener(view -> finishEditing());
-            findViewById(R.id.action_more_formatting).setOnClickListener(this::showFormattingMenu);
+            findViewById(R.id.action_more_formatting).setOnClickListener(view -> showFormattingMenu(view, -1));
             getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
                 @Override
                 public void handleOnBackPressed() {
@@ -79,46 +87,84 @@ public class MemoActivity extends AppCompatActivity {
         }
     }
 
+    private MemoEntity loadMemo(Bundle state) {
+        long memoId = state == null ? getIntent().getLongExtra(MEMO_ID, 0) : state.getLong(MEMO_ID);
+        if (memoId != 0) {
+            return new MemoDbModel(this).findById(memoId);
+        }
+        // Android can restore a task created by a build that stored the note as a Parcelable.
+        MemoEntity previousMemo = state == null
+                ? IntentCompat.getParcelableExtra(getIntent(), "memoEntity", MemoEntity.class)
+                : BundleCompat.getParcelable(state, "memoEntity", MemoEntity.class);
+        return previousMemo == null ? new MemoEntity() : previousMemo;
+    }
+
     private void finishEditing() {
-        if (closingEditor) {
+        if (closingEditor || mEditor == null) {
             return;
         }
         closingEditor = true;
-        mEditor.readHtml(html -> {
-            if (!isDestroyed()) {
+        RichEditor editor = mEditor;
+        editor.readHtml(html -> {
+            if (!isDestroyed() && mEditor == editor) {
                 manageTextChanges(html);
                 finish();
             }
         });
     }
 
-    private void showFormattingMenu(View anchor) {
+    private static final int[] FORMATTING_CATEGORIES = {
+            R.string.formatting_text, R.string.formatting_headings,
+            R.string.formatting_paragraph, R.string.formatting_insert
+    };
+    private static final int[][] FORMATTING_ACTIONS = {
+            {R.id.action_underline, R.id.action_strikethrough, R.id.action_txt_color,
+                    R.id.action_bg_color, R.id.action_subscript, R.id.action_superscript,
+                    R.id.action_remove_format},
+            {R.id.action_heading1, R.id.action_heading2, R.id.action_heading3,
+                    R.id.action_heading4, R.id.action_heading5, R.id.action_heading6},
+            {R.id.action_align_left, R.id.action_align_center, R.id.action_align_right,
+                    R.id.action_indent, R.id.action_outdent},
+            {R.id.action_insert_numbers, R.id.action_line, R.id.action_blockquote,
+                    R.id.action_insert_image, R.id.action_insert_link}
+    };
+
+    private void showFormattingMenu(View anchor, int category) {
         PopupMenu popup = new PopupMenu(this, anchor);
         Menu menu = popup.getMenu();
-        addFormattingOptions(menu.addSubMenu(R.string.formatting_text),
-                R.id.action_underline, R.id.action_strikethrough,
-                R.id.action_txt_color, R.id.action_bg_color,
-                R.id.action_subscript, R.id.action_superscript, R.id.action_remove_format);
-        addFormattingOptions(menu.addSubMenu(R.string.formatting_headings),
-                R.id.action_heading1, R.id.action_heading2, R.id.action_heading3,
-                R.id.action_heading4, R.id.action_heading5, R.id.action_heading6);
-        addFormattingOptions(menu.addSubMenu(R.string.formatting_paragraph),
-                R.id.action_align_left, R.id.action_align_center, R.id.action_align_right,
-                R.id.action_indent, R.id.action_outdent);
-        addFormattingOptions(menu.addSubMenu(R.string.formatting_insert),
-                R.id.action_insert_numbers, R.id.action_line, R.id.action_blockquote,
-                R.id.action_insert_image, R.id.action_insert_link);
+        if (category < 0) {
+            for (int index = 0; index < FORMATTING_CATEGORIES.length; index++) {
+                menu.add(Menu.NONE, index, Menu.NONE, FORMATTING_CATEGORIES[index]);
+            }
+        } else {
+            Drawable backArrow = AppCompatResources.getDrawable(this, R.drawable.ic_arrow_back);
+            if (backArrow != null) {
+                backArrow = backArrow.mutate();
+                backArrow.setTint(getColor(R.color.colorPrimary));
+            }
+            menu.add(1, R.string.formatting_back, 0, R.string.formatting_back).setIcon(backArrow);
+            popup.setForceShowIcon(true);
+            MenuCompat.setGroupDividerEnabled(menu, true);
+            for (int action : FORMATTING_ACTIONS[category]) {
+                menu.add(2, action, 1, findViewById(action).getContentDescription());
+            }
+            if (FORMATTING_CATEGORIES[category] == R.string.formatting_insert) {
+                menu.add(2, R.string.insert_checkbox, 1, R.string.insert_checkbox);
+            }
+        }
         popup.setOnMenuItemClickListener(item -> {
-            View action = findViewById(item.getItemId());
-            return action != null && action.performClick();
+            int id = item.getItemId();
+            if (category < 0 || id == R.string.formatting_back) {
+                popup.dismiss();
+                showFormattingMenu(anchor, category < 0 ? id : -1);
+            } else if (id == R.string.insert_checkbox) {
+                mEditor.insertCheckbox();
+            } else {
+                findViewById(id).performClick();
+            }
+            return true;
         });
         popup.show();
-    }
-
-    private void addFormattingOptions(Menu menu, int... actions) {
-        for (int action : actions) {
-            menu.add(Menu.NONE, action, Menu.NONE, findViewById(action).getContentDescription());
-        }
     }
 
     @Override
@@ -137,6 +183,13 @@ public class MemoActivity extends AppCompatActivity {
     private void initRichEditor() {
 
         mEditor = findViewById(R.id.editor);
+        mEditor.setOnRendererGone(this::recoverEditor);
+        View undo = findViewById(R.id.action_undo);
+        View redo = findViewById(R.id.action_redo);
+        mEditor.setOnHistoryChanged((canUndo, canRedo) -> {
+            setHistoryActionEnabled(undo, canUndo);
+            setHistoryActionEnabled(redo, canRedo);
+        });
         TooltipCompat.setTooltipText(findViewById(R.id.action_bold), getString(R.string.btn_set_text_bold));
         final MemoActivity self = this;
 
@@ -415,13 +468,6 @@ public class MemoActivity extends AppCompatActivity {
                 });
             }
         });
-/*
-        findViewById(R.id.action_insert_checkbox).setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) {
-                mEditor.insertTodo();
-            }
-        });
-*/
         mEditor.setOnFocusChangeListener(new View.OnFocusChangeListener() {
             @Override
             public void onFocusChange(View view, boolean hasFocus) {
@@ -446,6 +492,34 @@ public class MemoActivity extends AppCompatActivity {
             }
         });
 */
+    }
+
+    private void setHistoryActionEnabled(View action, boolean enabled) {
+        action.setEnabled(enabled);
+        action.setAlpha(enabled ? 1f : 0.38f);
+    }
+
+    private void recoverEditor(RichEditor failedEditor) {
+        ViewGroup parent = (ViewGroup) failedEditor.getParent();
+        int position = parent.indexOfChild(failedEditor);
+        ViewGroup.LayoutParams layoutParams = failedEditor.getLayoutParams();
+        String lastHtml = failedEditor.getHtml();
+        parent.removeView(failedEditor);
+        failedEditor.destroy();
+        mEditor = null;
+
+        manageTextChanges(lastHtml);
+        if (closingEditor || rendererRecovered || isFinishing() || isDestroyed()) {
+            finish();
+            return;
+        }
+
+        rendererRecovered = true;
+        RichEditor replacement = new RichEditor(this);
+        replacement.setId(R.id.editor);
+        replacement.setFocusableInTouchMode(true);
+        parent.addView(replacement, position, layoutParams);
+        initRichEditor();
     }
 
     private void manageTextChanges(String text) {
@@ -489,7 +563,7 @@ public class MemoActivity extends AppCompatActivity {
         if (mEditor != null) {
             manageTextChanges(mEditor.getHtml());
         }
-        outState.putParcelable("memoEntity", memoEntity);
+        outState.putLong(MEMO_ID, memoEntity == null ? 0 : memoEntity.getId());
         outState.putBoolean("memoSaved", memoSaved);
         super.onSaveInstanceState(outState);
     }
@@ -497,8 +571,9 @@ public class MemoActivity extends AppCompatActivity {
     @Override
     protected void onPause() {
         if (mEditor != null && !closingEditor) {
-            mEditor.readHtml(html -> {
-                if (!isDestroyed()) {
+            RichEditor editor = mEditor;
+            editor.readHtml(html -> {
+                if (!isDestroyed() && mEditor == editor && !closingEditor) {
                     manageTextChanges(html);
                 }
             });

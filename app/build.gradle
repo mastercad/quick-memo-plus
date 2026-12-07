@@ -11,7 +11,7 @@ android {
         minSdkVersion 24
         targetSdk = 37
         versionCode = Integer.parseInt(System.getenv('CI_VERSION_CODE') ?: '6')
-        versionName "1.6"
+        versionName "1.7"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
     }
     signingConfigs {
@@ -26,6 +26,11 @@ android {
         }
     }
     buildTypes {
+        e2e {
+            initWith debug
+            applicationIdSuffix '.e2e'
+            signingConfig signingConfigs.debug
+        }
         release {
             minifyEnabled true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
