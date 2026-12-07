@@ -23,7 +23,7 @@ Wiederholen, Durchstreichen per Wischgeste und die Gegenbewegung. Die
 Formatierungstests prüfen Textstile und Farben, alle sechs Überschriftsebenen,
 Listen, Ausrichtung, Ein- und Ausrücken, Blockzitat, Trennlinie, Links und Bilder.
 
-Lokal werden Linux, Node.js 22, das Android SDK mit Emulator und Command-Line Tools,
+Lokal werden Linux, Node.js ab Version 22, das Android SDK mit Emulator und Command-Line Tools,
 akzeptierte SDK-Lizenzen und Hardware-Virtualisierung benötigt. Mit
 `ANDROID_HOME` oder dem SDK-Pfad aus `local.properties` funktionieren dieselben
 Tests wie in GitHub Actions.

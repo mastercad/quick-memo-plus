@@ -18,14 +18,14 @@ jobs:
           distribution: temurin
           java-version: '17'
           cache: gradle
-      - uses: gradle/actions/wrapper-validation@v4
-      - uses: android-actions/setup-android@v3
+      - uses: gradle/actions/wrapper-validation@v6.4.1
+      - uses: android-actions/setup-android@v4.0.4
         with:
           cmdline-tools-version: '14742923'
           packages: 'platforms;android-37.0'
       - name: Build E2E APK and run release lint
         run: ./gradlew :app:assembleE2e test lintRelease --stacktrace
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7.0.2
         with:
           name: quickmemo-e2e-apk
           path: app/build/outputs/apk/e2e/app-e2e.apk
@@ -37,9 +37,9 @@ jobs:
       matrix: ${{ steps.versions.outputs.matrix }}
     steps:
       - uses: actions/checkout@v5
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7.2.0
         with:
-          node-version: '22'
+          node-version: '24'
       - id: versions
         run: echo "matrix=$(node scripts/android-e2e-matrix.mjs)" >> "$GITHUB_OUTPUT"
 
@@ -53,10 +53,10 @@ jobs:
       matrix: ${{ fromJSON(needs.e2e-matrix.outputs.matrix) }}
     steps:
       - uses: actions/checkout@v5
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7.2.0
         with:
-          node-version: '22'
-      - uses: actions/download-artifact@v4
+          node-version: '24'
+      - uses: actions/download-artifact@v8.0.2
         with:
           name: quickmemo-e2e-apk
           path: app/build/outputs/apk/e2e
@@ -77,7 +77,7 @@ jobs:
           script: bash -o pipefail -c 'node scripts/android-e2e.mjs 2>&1 | tee android-e2e.log'
       - name: Upload E2E results
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: android-e2e-api-${{ matrix.image }}
           path: |
