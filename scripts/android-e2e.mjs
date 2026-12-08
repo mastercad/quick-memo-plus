@@ -25,6 +25,23 @@ const tap = (x, y) => shell('input', 'tap', Math.round(x), Math.round(y));
 const launch = () => shell('am', 'start', '-W', '-n', main, '-a', 'android.intent.action.MAIN',
     '-c', 'android.intent.category.LAUNCHER', '-f', '0x10200000');
 
+async function installApp() {
+    for (let attempt = 1; ; attempt++) {
+        await until('Android package manager did not become ready', () =>
+            shell('getprop sys.boot_completed') === '1' && shell('pm', 'path', 'android').startsWith('package:'));
+        try {
+            device('install', '-r', apk);
+            return;
+        } catch (error) {
+            if (attempt === 3 || !/Failure calling service package: Broken pipe/.test(error.stderr ?? '')) {
+                throw error;
+            }
+            console.log('Android package service disconnected during APK installation. Retrying.');
+            await sleep(2000);
+        }
+    }
+}
+
 async function until(description, check, timeout = 35_000) {
     const end = Date.now() + timeout;
     let lastError;
@@ -682,7 +699,7 @@ const regressions = {
 assert.ok(['functional', 'regressions', 'all'].includes(mode), 'Choose functional, regressions or all');
 const api = Number(shell('getprop', 'ro.build.version.sdk'));
 console.log(`${serial} / API ${api}`);
-device('install', '-r', apk);
+await installApp();
 shell('settings', 'put', 'secure', 'show_ime_with_hard_keyboard', '1');
 key('KEYCODE_WAKEUP');
 shell('wm dismiss-keyguard >/dev/null 2>&1 || input keyevent KEYCODE_MENU');
