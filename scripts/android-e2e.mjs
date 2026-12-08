@@ -102,7 +102,7 @@ async function editor() {
         try {
             const pages = await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
             const page = pages.find(page => page.url.endsWith('/editor.html'));
-            if (page) return { url: page.webSocketDebuggerUrl, port };
+            if (page) return { id: page.id, url: page.webSocketDebuggerUrl, port };
         } catch {
             // The WebView is still starting.
         }
@@ -111,8 +111,16 @@ async function editor() {
     });
 }
 
+async function editorId() {
+    const { id, port } = await editor();
+    device('forward', '--remove', 'tcp:' + port);
+    return id;
+}
+
 async function evaluate(expression, method = 'Runtime.evaluate', parameters = {}) {
     const { url, port } = await editor();
+    const stopsRenderer = method === 'Page.crash' ||
+        (method === 'Page.navigate' && parameters.url === 'chrome://crash');
     try {
         return await new Promise((resolve, reject) => {
             const socket = new WebSocket(url);
@@ -132,13 +140,16 @@ async function evaluate(expression, method = 'Runtime.evaluate', parameters = {}
             })));
             socket.addEventListener('message', ({ data }) => {
                 const message = JSON.parse(data);
-                if (method === 'Page.crash' && message.method === 'Inspector.detached') finish(resolve, true);
+                if (stopsRenderer && message.method === 'Inspector.detached') finish(resolve, true);
                 if (message.id !== 1) return;
                 const error = message.error ?? message.result.exceptionDetails;
-                if (error) finish(reject, new Error(JSON.stringify(error)));
+                if (error) finish(reject, Object.assign(new Error(JSON.stringify(error)), { code: error.code }));
                 else finish(resolve, message.result.result?.value);
             });
-            socket.addEventListener('error', () => finish(reject, new Error('WebView protocol connection failed')));
+            socket.addEventListener('error', () => {
+                if (stopsRenderer) finish(resolve, true);
+                else finish(reject, new Error('WebView protocol connection failed'));
+            });
         });
     } finally {
         device('forward', '--remove', 'tcp:' + port);
@@ -689,11 +700,17 @@ const regressions = {
         await openNote();
         await editorTap();
         await until('Editor keyboard missing before renderer crash', imeVisible);
-        shell('input', 'text', 'RendererRecovery');
+        await insertText('RendererRecovery');
         await expectEditor('Draft text missing before renderer crash', field + ".innerText === 'RendererRecovery'");
         const pid = shell('pidof', app);
-        await evaluate('', 'Page.crash');
-        await sleep(1_500);
+        const previousEditor = await editorId();
+        try {
+            await evaluate('', 'Page.crash');
+        } catch (error) {
+            if (error.code !== -32601) throw error;
+            await evaluate('', 'Page.navigate', { url: 'chrome://crash' });
+        }
+        await until('The terminated WebView was not replaced', async () => await editorId() !== previousEditor);
         assert.equal(shell('pidof ' + app + ' || true'), pid, 'Renderer termination also terminated the application');
         await expectEditor('Recovered WebView did not restore the draft', field + ".innerText === 'RendererRecovery'");
         await closeNote();

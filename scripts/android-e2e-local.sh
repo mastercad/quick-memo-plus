@@ -8,7 +8,13 @@ if [[ -z "$sdk" && -f local.properties ]]; then
 fi
 : "${sdk:?Set ANDROID_HOME to your Android SDK}"
 export ANDROID_HOME="$sdk"
-sdk_tools="$sdk/cmdline-tools/latest/bin"
+export ANDROID_AVD_HOME="${ANDROID_AVD_HOME:-$HOME/.android/avd}"
+mkdir -p "$ANDROID_AVD_HOME"
+if sdkmanager=$(command -v sdkmanager) && [[ -x "${sdkmanager%/*}/avdmanager" ]]; then
+    sdk_tools="${sdkmanager%/*}"
+else
+    sdk_tools="$sdk/cmdline-tools/latest/bin"
+fi
 if [[ ! -x "$sdk_tools/sdkmanager" ]]; then
     sdk_tools="$sdk/cmdline-tools/bin"
 fi
@@ -66,6 +72,11 @@ while read -r api image target arch; do
     fi
     if ! "$sdk/emulator/emulator" -list-avds | grep -Fxq "$name"; then
         if ! "$sdk_tools/avdmanager" create avd --name "$name" --package "$package" --device pixel_6 <<<no; then
+            failed=1
+            continue
+        fi
+        if ! "$sdk/emulator/emulator" -list-avds | grep -Fxq "$name"; then
+            echo "AVD $name was not registered in $ANDROID_AVD_HOME." >&2
             failed=1
             continue
         fi
