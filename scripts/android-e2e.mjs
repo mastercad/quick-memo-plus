@@ -204,9 +204,15 @@ async function menu(group, action) {
     await click(action);
 }
 
-function freshApp() {
+async function freshApp() {
     // Only the separate test package is reset, always on an emulator.
+    shell('am', 'force-stop', app);
     assert.equal(shell('pm', 'clear', app), 'Success');
+    // Completing task removal after a new launch can kill the new process.
+    await until('Android did not finish removing the previous app task', () =>
+        !shell('dumpsys', 'activity', 'activities', app).split('\n')
+            .some(line => line.includes('ActivityRecord{') && line.includes(app + '/')) &&
+        shell('pidof ' + app + ' || true') === '');
     launch();
 }
 
@@ -760,7 +766,7 @@ for (const [name, run] of selected) {
         continue;
     }
     try {
-        freshApp();
+        await freshApp();
         await run();
         console.log('PASS ' + name);
     } catch (error) {
