@@ -85,6 +85,9 @@ failed=0
 while read -r api image target arch; do
     package="system-images;android-$image;$target;$arch"
     name="quickmemo_e2e_api_${image//./_}"
+    if [[ "$arch" != x86_64 ]]; then
+        name="${name}_$arch"
+    fi
     port=$((5556 + (api - 24) * 2))
     # Older Goldfish kernels can panic when the guest has 4 GiB of RAM.
     memory=2048

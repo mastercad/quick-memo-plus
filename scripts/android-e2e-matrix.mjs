@@ -10,7 +10,8 @@ const include = Array.from({ length: target - min + 1 }, (_, index) => {
     const api = min + index;
     return {
         api, image: api === 37 ? '37.0' : String(api),
-        target: api === 27 ? 'default' : 'google_apis', arch: 'x86_64',
+        target: 'google_apis',
+        arch: api === 27 ? 'x86' : 'x86_64',
     };
 });
 if (min <= 36 && target >= 36) {

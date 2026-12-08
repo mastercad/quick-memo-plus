@@ -97,6 +97,18 @@ function imeVisible() {
     return /mInputShown=true/.test(state);
 }
 
+function focusedWindow() {
+    return shell('dumpsys', 'window').match(/^\s*mCurrentFocus=Window\{([^\n]+)/m)?.[1];
+}
+
+async function goHome() {
+    key('HOME');
+    await until('Android did not move the note to the background', () => {
+        const focus = focusedWindow();
+        return focus && !focus.includes(app + '/');
+    });
+}
+
 async function editor() {
     return until('Editor did not load', async () => {
         const pid = shell('pidof', app).split(/\s+/)[0];
@@ -206,6 +218,9 @@ async function menu(group, action) {
 
 async function freshApp() {
     // Only the separate test package is reset, always on an emulator.
+    if (focusedWindow()?.includes(app + '/')) {
+        await goHome();
+    }
     shell('am', 'force-stop', app);
     assert.equal(shell('pm', 'clear', app), 'Success');
     // Completing task removal after a new launch can kill the new process.
@@ -495,10 +510,11 @@ functional['backgrounding and rotating retain the current draft'] = async () => 
     await openNote();
     await editorTap();
     await until('Editor keyboard missing', imeVisible);
-    shell('input', 'text', 'LifecycleNote');
+    await insertText('LifecycleNote');
     await expectEditor('Draft text missing', field + ".innerText === 'LifecycleNote'");
-    key('HOME');
+    await goHome();
     launch();
+    await node('editor_toolbar');
     await expectEditor('Backgrounding lost the active draft', field + ".innerText === 'LifecycleNote'");
     await inLandscape('editor_toolbar', async () => {
         await expectEditor('Rotation lost the active draft', field + ".innerText === 'LifecycleNote'");

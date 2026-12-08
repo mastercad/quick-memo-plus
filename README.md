@@ -9,8 +9,8 @@ Da es dieses Programm leider nur für LG Geräte gibt habe ich mir kurzer Hand m
 Die GitHub-Prüfung startet pro Android-API einen Emulator. Die Matrix wird aus
 `minSdkVersion` und `targetSdk` erzeugt und umfasst aktuell API 24 bis 37
 sowie die zusätzlichen stabilen Systemimages 36.1, 37.1 und 37.2.
-API 27 verwendet das AOSP-Image, weil für diese Version kein Google-APIs-Image
-für x86_64 verfügbar ist. Die Tests bedienen die App per ADB und prüfen sichtbare
+API 27 verwendet das Google-APIs-Image für x86 mit dem neueren WebView-Anbieter
+dieses Images. Die Tests bedienen die App per ADB und prüfen sichtbare
 Bedienelemente, Androids Tastaturstatus und das gerenderte HTML im echten Editor.
 Die Tests setzen zwischen den Fällen ausschließlich die App-Daten des separaten
 Pakets `de.byte_artist.quickmemoplus.e2e` zurück.
