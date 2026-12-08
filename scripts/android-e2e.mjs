@@ -209,10 +209,16 @@ async function freshApp() {
     shell('am', 'force-stop', app);
     assert.equal(shell('pm', 'clear', app), 'Success');
     // Completing task removal after a new launch can kill the new process.
-    await until('Android did not finish removing the previous app task', () =>
-        !shell('dumpsys', 'activity', 'activities', app).split('\n')
-            .some(line => line.includes('ActivityRecord{') && line.includes(app + '/')) &&
-        shell('pidof ' + app + ' || true') === '');
+    await until('Android did not finish removing the previous app task', () => {
+        const tasks = shell('dumpsys', 'activity', 'activities', app).split('\n');
+        const appStillInTask = tasks.some(line => {
+            if (/^\s*\* Task(?:Record)?\{/.test(line)) {
+                return line.match(/\bA=(?:\d+:)?([^\s}]+)/)?.[1] === app;
+            }
+            return /^\s*\* (?:Hist\s+#\d+:\s+)?ActivityRecord\{/.test(line) && line.includes(app + '/');
+        });
+        return !appStillInTask && shell('pidof ' + app + ' || true') === '';
+    });
     launch();
 }
 
