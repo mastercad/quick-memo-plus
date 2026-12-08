@@ -257,11 +257,12 @@ async function inLandscape(toolbarId, check) {
 
 const functional = {
     async 'onboarding, keyboard, edit, save and reopen'() {
-        const acknowledgement = await until('First-note onboarding missing', () => {
+        await until('First-note onboarding missing', () => {
             const xml = hierarchy();
             return findNode(xml, 'Tap + to write your first note.') && findNode(xml, 'snackbar_action');
         });
-        clickNode(acknowledgement);
+        // Wait for the transient hint to clear before reading the button's touch bounds.
+        await until('First-note hint did not dismiss', () => !findNode(hierarchy(), 'snackbar_action'));
         await openNote();
         await editorTap();
         await until('Android never showed the soft keyboard for the note', imeVisible);
