@@ -65,23 +65,22 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-      - name: Run E2E suite
-        uses: reactivecircus/android-emulator-runner@v2.38.0
+      - uses: android-actions/setup-android@v4.0.4
         with:
-          api-level: ${{ matrix.image }}
-          target: ${{ matrix.target }}
-          arch: ${{ matrix.arch }}
-          profile: pixel_6
-          emulator-options: -no-window -gpu swiftshader -no-snapshot -no-audio -no-boot-anim -partition-size 8192
-          disable-animations: true
-          script: bash -o pipefail -c 'node scripts/android-e2e.mjs 2>&1 | tee android-e2e.log'
+          cmdline-tools-version: '14742923'
+          packages: 'platform-tools emulator'
+      - name: Run E2E suite
+        env:
+          ANDROID_IMAGE: ${{ matrix.image }}
+          E2E_APK: app/build/outputs/apk/e2e/app-e2e.apk
+        run: bash scripts/android-e2e-local.sh "$ANDROID_IMAGE" all
       - name: Upload E2E results
         if: always()
         uses: actions/upload-artifact@v7.0.2
         with:
           name: android-e2e-api-${{ matrix.image }}
           path: |
-            android-e2e.log
+            build/e2e/*.log
             build/e2e/results/
           if-no-files-found: ignore
 

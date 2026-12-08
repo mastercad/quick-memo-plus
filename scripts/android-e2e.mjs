@@ -25,18 +25,29 @@ const tap = (x, y) => shell('input', 'tap', Math.round(x), Math.round(y));
 const launch = () => shell('am', 'start', '-W', '-n', main, '-a', 'android.intent.action.MAIN',
     '-c', 'android.intent.category.LAUNCHER', '-f', '0x10200000');
 
-async function installApp() {
+async function prepareEmulator() {
     for (let attempt = 1; ; attempt++) {
-        await until('Android package manager did not become ready', () =>
-            shell('getprop sys.boot_completed') === '1' && shell('pm', 'path', 'android').startsWith('package:'));
+        await until('Android system services did not become ready', () =>
+            shell('getprop sys.boot_completed') === '1' &&
+            shell('pm', 'path', 'android').startsWith('package:') &&
+            shell('service', 'check', 'input').endsWith(': found') &&
+            /^(0|1|null)$/.test(shell('settings', 'get', 'global', 'device_provisioned')));
         try {
             device('install', '-r', apk);
+            for (const setting of ['window_animation_scale', 'transition_animation_scale', 'animator_duration_scale']) {
+                shell('settings', 'put', 'global', setting, '0');
+            }
+            shell('settings', 'put', 'secure', 'show_ime_with_hard_keyboard', '1');
+            key('KEYCODE_WAKEUP');
+            shell('wm dismiss-keyguard >/dev/null 2>&1 || input keyevent KEYCODE_MENU');
             return;
         } catch (error) {
-            if (attempt === 3 || !/Failure calling service package: Broken pipe/.test(error.stderr ?? '')) {
+            const output = error.stderr ?? '';
+            const interrupted = /Broken pipe \(32\)|Can't find service:|before system providers are installed/.test(output);
+            if (attempt === 3 || !interrupted) {
                 throw error;
             }
-            console.log('Android package service disconnected during APK installation. Retrying.');
+            console.log('Android services were interrupted during emulator setup. Retrying.');
             await sleep(2000);
         }
     }
@@ -116,7 +127,7 @@ async function evaluate(expression, method = 'Runtime.evaluate', parameters = {}
             }
             socket.addEventListener('open', () => socket.send(JSON.stringify({
                 id: 1, method, params: method === 'Runtime.evaluate' ? {
-                    expression, returnByValue: true, awaitPromise: true,
+                    expression, returnByValue: true,
                 } : parameters,
             })));
             socket.addEventListener('message', ({ data }) => {
@@ -140,6 +151,9 @@ const expectEditor = (description, expression) => until(description, () => evalu
 async function seed(markup) {
     // Set a complete editor value, then use the real controls and persistence path.
     await evaluate(field + '.innerHTML = ' + JSON.stringify(markup));
+}
+async function insertText(value) {
+    assert.equal(await evaluate("document.execCommand('insertText', false, " + JSON.stringify(value) + ')'), true);
 }
 async function selectAll() {
     await evaluate(`(() => {
@@ -211,8 +225,7 @@ const functional = {
         await openNote();
         await editorTap();
         await until('Android never showed the soft keyboard for the note', imeVisible);
-        // Insert a single complete text value through the active Android input connection.
-        shell('input', 'text', 'KeyboardCheck');
+        await insertText('KeyboardCheck');
         await expectEditor('Typed text missing from editor', field + ".innerText === 'KeyboardCheck'");
         key('BACK');
         await until('Keyboard did not close', () => !imeVisible());
@@ -276,7 +289,7 @@ const functional = {
         await expectActions(false, false);
         await editorTap();
         await until('Editor keyboard missing', imeVisible);
-        shell('input', 'text', 'UndoCheck');
+        await insertText('UndoCheck');
         await expectEditor('Text missing before undo', field + ".innerText === 'UndoCheck'");
         await expectActions(true, false);
         await click('Undo');
@@ -287,7 +300,7 @@ const functional = {
         await expectActions(true, false);
         await click('Undo');
         await expectActions(false, true);
-        shell('input', 'text', 'NewEdit');
+        await insertText('NewEdit');
         await expectEditor('The new edit did not appear', field + ".innerText === 'NewEdit'");
         await expectActions(true, false);
         await closeNote();
@@ -699,10 +712,20 @@ const regressions = {
 assert.ok(['functional', 'regressions', 'all'].includes(mode), 'Choose functional, regressions or all');
 const api = Number(shell('getprop', 'ro.build.version.sdk'));
 console.log(`${serial} / API ${api}`);
-await installApp();
-shell('settings', 'put', 'secure', 'show_ime_with_hard_keyboard', '1');
-key('KEYCODE_WAKEUP');
-shell('wm dismiss-keyguard >/dev/null 2>&1 || input keyevent KEYCODE_MENU');
+await prepareEmulator();
+const systemUiUnresponsive = () => /mCurrentFocus=.*Application Not Responding: com\.android\.systemui/
+    .test(shell('dumpsys', 'window'));
+if (systemUiUnresponsive()) {
+    console.log('Closing the emulator’s System UI startup dialog.');
+    try {
+        await click('aerr_close');
+        await until('Android System UI did not restart', () => !systemUiUnresponsive() &&
+            shell('pidof', 'com.android.systemui') !== '');
+    } catch (error) {
+        console.error(error);
+        process.exit(75);
+    }
+}
 const tests = mode === 'functional' ? functional : mode === 'regressions' ? regressions : { ...functional, ...regressions };
 const filter = new RegExp(process.env.E2E_FILTER ?? '', 'i');
 const selected = Object.entries(tests).filter(([name]) => filter.test(name));

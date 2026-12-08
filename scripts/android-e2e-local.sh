@@ -19,7 +19,14 @@ fi
 
 selection=${1:-all}
 mode=${2:-all}
-./gradlew :app:assembleE2e
+if [[ -z "${E2E_APK:-}" ]]; then
+    ./gradlew :app:assembleE2e
+fi
+apk=${E2E_APK:-app/build/outputs/apk/e2e/app-e2e.apk}
+if [[ ! -f "$apk" ]]; then
+    echo "E2E APK not found: $apk" >&2
+    exit 1
+fi
 matrix=$(node scripts/android-e2e-matrix.mjs)
 rows=$(node -e '
     const selection = process.argv[2];
@@ -63,25 +70,43 @@ while read -r api image target arch; do
             continue
         fi
     fi
-    "$sdk/emulator/emulator" -avd "$name" -port "$port" -no-window -no-snapshot -no-audio \
-        -skin 1080x2400 -gpu swiftshader -partition-size 8192 > "build/e2e/api-$image-emulator.log" 2>&1 &
-    emulator_pid=$!
-    boot_deadline=$((SECONDS + 600))
-    booted=false
-    while (( SECONDS < boot_deadline )); do
-        if [[ $(timeout 3 "$sdk/platform-tools/adb" -s "$serial" shell getprop sys.boot_completed 2>/dev/null) == 1 ]]; then
-            booted=true
-            break
+    for attempt in 1 2; do
+        log="build/e2e/api-$image-attempt-$attempt"
+        "$sdk/emulator/emulator" -avd "$name" -port "$port" -no-window -no-snapshot -no-audio \
+            -no-boot-anim -cores 2 -memory 4096 -skin 1080x2400 -gpu swiftshader \
+            -partition-size 8192 > "$log-emulator.log" 2>&1 &
+        emulator_pid=$!
+        boot_deadline=$((SECONDS + 600))
+        booted=false
+        while (( SECONDS < boot_deadline )); do
+            if [[ $(timeout 3 "$sdk/platform-tools/adb" -s "$serial" shell getprop sys.boot_completed 2>/dev/null) == 1 ]]; then
+                booted=true
+                break
+            fi
+            kill -0 "$emulator_pid" 2>/dev/null || break
+            sleep 2
+        done
+        retry=false
+        if [[ "$booted" == true ]]; then
+            result=0
+            ANDROID_SERIAL="$serial" node scripts/android-e2e.mjs "$apk" "$mode" 2>&1 | tee "$log.log" || result=$?
+            if (( result == 0 )); then
+                cleanup
+                break
+            fi
+            if (( result == 75 )); then
+                retry=true
+            fi
         fi
-        kill -0 "$emulator_pid" 2>/dev/null || break
-        sleep 2
+        state=$(timeout 5 "$sdk/platform-tools/adb" -s "$serial" get-state 2>/dev/null || true)
+        timeout 10 "$sdk/platform-tools/adb" -s "$serial" logcat -b all -d -t 2500 > "$log-android.log" 2>&1 || true
+        cleanup
+        if (( attempt == 1 )) && [[ "$retry" == true || "$booted" != true || "$state" != device ]]; then
+            echo "API $image reported an emulator startup or connection failure. Restarting once." >&2
+            continue
+        fi
+        failed=1
+        break
     done
-    if [[ "$booted" != true ]]; then
-        echo "API $image did not boot. See build/e2e/api-$image-emulator.log." >&2
-        failed=1
-    elif ! ANDROID_SERIAL="$serial" node scripts/android-e2e.mjs app/build/outputs/apk/e2e/app-e2e.apk "$mode" 2>&1 | tee "build/e2e/api-$image.log"; then
-        failed=1
-    fi
-    cleanup
 done <<<"$rows"
 exit "$failed"
