@@ -23,6 +23,33 @@ if [[ ! -x "$sdk_tools/sdkmanager" || ! -x "$sdk_tools/avdmanager" ]]; then
     exit 1
 fi
 
+mkdir -p build/e2e
+sdk_install=("$sdk_tools/sdkmanager" --sdk_root="$sdk")
+if [[ -x "$sdk_tools/android" ]]; then
+    sdk_install=("$sdk_tools/android" --sdk "$sdk" sdk install)
+fi
+
+install_sdk_package() {
+    local package=$1
+    local log attempt
+    for attempt in 1 2 3; do
+        log="build/e2e/sdk-${package//;/_}-attempt-$attempt.log"
+        if "${sdk_install[@]}" "$package" 2>&1 | tee "$log"; then
+            return 0
+        fi
+        if (( attempt == 3 )) || ! tail -c 65536 "$log" | grep -Eiq 'Error reading Zip|Failed to download|timed out|connection reset|unexpected end|HTTP (502|503|504)'; then
+            return 1
+        fi
+        echo "Retrying the Android SDK download for $package."
+        sleep "$((attempt * 5))"
+    done
+}
+
+if [[ "${E2E_INSTALL_EMULATOR:-}" == true ]]; then
+    install_sdk_package platform-tools
+    install_sdk_package emulator
+fi
+
 selection=${1:-all}
 mode=${2:-all}
 if [[ -z "${E2E_APK:-}" ]]; then
@@ -54,19 +81,22 @@ cleanup() {
 trap cleanup EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
-mkdir -p build/e2e
 failed=0
 while read -r api image target arch; do
     package="system-images;android-$image;$target;$arch"
     name="quickmemo_e2e_api_${image//./_}"
     port=$((5556 + (api - 24) * 2))
+    memory=2048
+    if (( api >= 36 )); then
+        memory=4096
+    fi
     serial="emulator-$port"
     if "$sdk/platform-tools/adb" devices | grep -q "^$serial[[:space:]]"; then
         echo "Emulator port occupied: $serial" >&2
         failed=1
         continue
     fi
-    if [[ ! -f "$sdk/system-images/android-$image/$target/$arch/package.xml" ]] && ! "$sdk_tools/sdkmanager" "$package"; then
+    if [[ ! -f "$sdk/system-images/android-$image/$target/$arch/package.xml" ]] && ! install_sdk_package "$package"; then
         failed=1
         continue
     fi
@@ -84,8 +114,8 @@ while read -r api image target arch; do
     for attempt in 1 2; do
         log="build/e2e/api-$image-attempt-$attempt"
         "$sdk/emulator/emulator" -avd "$name" -port "$port" -no-window -no-snapshot -no-audio \
-            -no-boot-anim -cores 2 -memory 4096 -skin 1080x2400 -gpu swiftshader \
-            -partition-size 8192 > "$log-emulator.log" 2>&1 &
+            -no-boot-anim -cores 2 -memory "$memory" -skin 1080x2400 -gpu swiftshader \
+            -partition-size 8192 -show-kernel > "$log-emulator.log" 2>&1 &
         emulator_pid=$!
         boot_deadline=$((SECONDS + 600))
         booted=false

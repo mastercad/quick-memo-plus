@@ -12,8 +12,8 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@v5
-      - uses: actions/setup-java@v5
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-java@v6.3.0
         with:
           distribution: temurin
           java-version: '17'
@@ -21,8 +21,11 @@ jobs:
       - uses: gradle/actions/wrapper-validation@v6.4.1
       - uses: android-actions/setup-android@v4.0.4
         with:
-          cmdline-tools-version: '14742923'
-          packages: 'platforms;android-37.0'
+          cmdline-tools-version: '17093898'
+          accept-android-sdk-licenses: false
+          packages: ''
+      - name: Install Android SDK Platform
+        run: android --sdk "$ANDROID_HOME" sdk install "platforms;android-37.0"
       - name: Build E2E APK and run release lint
         run: ./gradlew :app:assembleE2e test lintRelease --stacktrace
       - uses: actions/upload-artifact@v7.0.2
@@ -36,7 +39,7 @@ jobs:
     outputs:
       matrix: ${{ steps.versions.outputs.matrix }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7.0.1
       - uses: actions/setup-node@v7.2.0
         with:
           node-version: '24'
@@ -52,7 +55,7 @@ jobs:
       fail-fast: false
       matrix: ${{ fromJSON(needs.e2e-matrix.outputs.matrix) }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7.0.1
       - uses: actions/setup-node@v7.2.0
         with:
           node-version: '24'
@@ -67,12 +70,14 @@ jobs:
           sudo udevadm trigger --name-match=kvm
       - uses: android-actions/setup-android@v4.0.4
         with:
-          cmdline-tools-version: '14742923'
-          packages: 'platform-tools emulator'
+          cmdline-tools-version: '17093898'
+          accept-android-sdk-licenses: false
+          packages: ''
       - name: Run E2E suite
         env:
           ANDROID_IMAGE: ${{ matrix.image }}
           E2E_APK: app/build/outputs/apk/e2e/app-e2e.apk
+          E2E_INSTALL_EMULATOR: 'true'
         run: bash scripts/android-e2e-local.sh "$ANDROID_IMAGE" all
       - name: Upload E2E results
         if: always()

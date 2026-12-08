@@ -16,13 +16,14 @@ function singleEmulator() {
 assert.match(serial ?? '', /^emulator-\d+$/, 'Select a disposable emulator with ANDROID_SERIAL');
 const app = 'de.byte_artist.quickmemoplus.e2e';
 const main = app + '/de.byte_artist.quickmemoplus.activity.MainActivity';
-const device = (...args) => execFileSync(adb, ['-s', serial, ...args], {
-    encoding: 'utf8', timeout: 45_000, maxBuffer: 8 * 1024 * 1024,
+const runAdb = (timeout, ...args) => execFileSync(adb, ['-s', serial, ...args], {
+    encoding: 'utf8', timeout, maxBuffer: 8 * 1024 * 1024,
 }).trim();
+const device = (...args) => runAdb(45_000, ...args);
 const shell = (...args) => device('shell', ...args);
 const key = (name) => shell('input', 'keyevent', name);
 const tap = (x, y) => shell('input', 'tap', Math.round(x), Math.round(y));
-const launch = () => shell('am', 'start', '-W', '-n', main, '-a', 'android.intent.action.MAIN',
+const launch = () => shell('am', 'start', '-n', main, '-a', 'android.intent.action.MAIN',
     '-c', 'android.intent.category.LAUNCHER', '-f', '0x10200000');
 
 async function prepareEmulator() {
@@ -33,7 +34,7 @@ async function prepareEmulator() {
             shell('service', 'check', 'input').endsWith(': found') &&
             /^(0|1|null)$/.test(shell('settings', 'get', 'global', 'device_provisioned')));
         try {
-            device('install', '-r', apk);
+            runAdb(120_000, 'install', '-r', apk);
             for (const setting of ['window_animation_scale', 'transition_animation_scale', 'animator_duration_scale']) {
                 shell('settings', 'put', 'global', setting, '0');
             }
@@ -43,7 +44,8 @@ async function prepareEmulator() {
             return;
         } catch (error) {
             const output = error.stderr ?? '';
-            const interrupted = /Broken pipe \(32\)|Can't find service:|before system providers are installed/.test(output);
+            const interrupted = error.code === 'ETIMEDOUT' ||
+                /Broken pipe \(32\)|Can't find service:|before system providers are installed/.test(output);
             if (attempt === 3 || !interrupted) {
                 throw error;
             }
